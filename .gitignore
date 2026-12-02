@@ -25,3 +25,6 @@ dev_data/
 
 # DSH local state
 .dsh/
+
+# Graphify knowledge graph output (generated locally)
+graphify-out/
