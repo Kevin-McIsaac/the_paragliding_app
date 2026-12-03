@@ -208,6 +208,16 @@ jobs:
           channel: stable
           cache: true
 
+      # The v1.0.19+32 tag failed here because ubuntu-latest now defaults to
+      # Java 25 and the project's Gradle 8.14.6 does not run on it. Pin the JDK
+      # the app compiles for instead of relying on the runner image. Keep the
+      # Gradle upgrade as a separate, tested change.
+      - name: Set up Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
       # Fail in seconds rather than after a ~15 minute build that cannot publish.
       - name: Check Play credentials are present
         if: startsWith(github.ref, 'refs/tags/')
