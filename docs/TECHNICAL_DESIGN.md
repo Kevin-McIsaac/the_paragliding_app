@@ -367,9 +367,12 @@ flutter build apk --release
 3. **Permissions** (`android/app/src/main/AndroidManifest.xml`)
 
    ```xml
-   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
-   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
    ```
+
+   The app requests approximate location only. Nearby-site search and the map
+   start position do not need precise location, and Google Play requires a
+   reviewed declaration to use `ACCESS_FINE_LOCATION`.
 
 ## 7. Map Caching Implementation
 

@@ -2,8 +2,10 @@
           xmlns:tools="http://schemas.android.com/tools">
     <!-- Internet permission for maps -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Location permissions for maps -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Approximate location only (nearby sites, map start position). The app
+         never needs precise location, and Google Play requires a reviewed
+         declaration to use ACCESS_FINE_LOCATION. Do not add it back without a
+         declaration and a location-button migration for Android 17+. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <!-- No storage permissions needed - file_picker uses Storage Access Framework (SAF) -->

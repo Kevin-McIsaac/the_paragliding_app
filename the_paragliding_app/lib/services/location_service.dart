@@ -84,7 +84,10 @@ class LocationService {
       
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
+          // The manifest requests coarse location only, so ask for balanced
+          // accuracy. High accuracy would demand a permission the app does not
+          // hold and can fail on devices without Google Play Services.
+          accuracy: LocationAccuracy.medium,
           timeLimit: Duration(seconds: 5), // Increased from 3 to 5 seconds
         ),
       );

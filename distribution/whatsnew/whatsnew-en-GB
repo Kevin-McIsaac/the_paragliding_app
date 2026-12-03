@@ -1,6 +1,7 @@
-• Weather loads more reliably. The app sends fewer requests at once,
-  retries a busy weather service, and remembers forecasts for an hour,
-  so reopening the app shows wind colours immediately.
+• Location now asks for approximate location only. Nearby sites and the
+  map still start from where you are.
 
-• The Forecast screen fetches all its sites in one request, so it
-  loads faster.
+• Precise GPS was never needed, so the app no longer requests it. This
+  meets the new Google Play location rules.
+
+• Your flight log and all other features are unchanged.
