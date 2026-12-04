@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 #
-# Tap, scroll and drag the app running on Linux desktop, without touching the
-# compositor.
+# Tap, hover, scroll and drag the app running on Linux desktop, without
+# touching the compositor.
 #
 #   bin/dev_input.sh tap 598 1004              # tap the Log Book nav item
+#   bin/dev_input.sh hover 478 500             # move the mouse over a cell
 #   bin/dev_input.sh scroll 478 500 900        # wheel down 900px at that point
 #   bin/dev_input.sh scroll 478 500 -900       # ... and back up
 #   bin/dev_input.sh drag 478 800 478 300 400  # drag up over 400ms

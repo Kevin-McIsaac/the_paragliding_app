@@ -13,9 +13,8 @@ import 'fixed_column_table.dart';
 /// - 13 columns (hours from 7am to 7pm)
 /// - Color-coded flyability cells using FlyabilityCellWidget
 ///
-/// Used by:
-/// - Site details dialog - when viewing a site's full forecast
-/// - Week summary table - when clicking a site name to see details
+/// A date row is tappable when [onDayTap] is set. The site page uses that to
+/// open the model comparison for that day.
 ///
 /// Note: Attribution bar should be added by parent widget using ForecastAttributionBar
 class SiteForecastTable extends StatelessWidget {
@@ -25,6 +24,12 @@ class SiteForecastTable extends StatelessWidget {
   final double cautionWindSpeed;
   final double? dateColumnWidth;
 
+  /// Called with the tapped day index (0-6). Null leaves the dates read-only.
+  final ValueChanged<int>? onDayTap;
+
+  /// The day whose comparison is open, if any. Highlights that row.
+  final int? selectedDayIndex;
+
   const SiteForecastTable({
     super.key,
     required this.site,
@@ -32,6 +37,8 @@ class SiteForecastTable extends StatelessWidget {
     required this.maxWindSpeed,
     required this.cautionWindSpeed,
     this.dateColumnWidth = 80.0,
+    this.onDayTap,
+    this.selectedDayIndex,
   });
 
   @override
@@ -98,21 +105,12 @@ class SiteForecastTable extends StatelessWidget {
   }
 
   TableRow _buildDataRow(BuildContext context, int dayIndex) {
-    final date = DateTime.now().add(Duration(days: dayIndex));
     final siteWindData = windDataByDay[dayIndex];
 
     return TableRow(
       children: [
         // Date cell
-        Container(
-          height: FlyabilityConstants.cellSize,
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 4.0),
-          child: Text(
-            _formatDate(date),
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-          ),
-        ),
+        _buildDateCell(context, dayIndex),
         // Hour cells (7am-7pm)
         ...List.generate(FlyabilityConstants.hoursToShow, (hourIndex) {
           if (siteWindData == null || hourIndex >= siteWindData.length || siteWindData[hourIndex] == null) {
@@ -131,6 +129,37 @@ class SiteForecastTable extends StatelessWidget {
     );
   }
 
+  /// The date cell, tappable when [onDayTap] is set.
+  ///
+  /// Built once for both tables. The fixed-column overlay is what the finger
+  /// actually lands on, so a date that is only tappable in the full table is a
+  /// date that is not tappable at all.
+  Widget _buildDateCell(BuildContext context, int dayIndex) {
+    final date = DateTime.now().add(Duration(days: dayIndex));
+    final isSelected = selectedDayIndex == dayIndex;
+
+    return InkWell(
+      onTap: onDayTap == null ? null : () => onDayTap!(dayIndex),
+      child: Container(
+        height: FlyabilityConstants.cellSize,
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 4.0),
+        decoration: isSelected
+            ? BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+              )
+            : null,
+        child: Text(
+          _formatDate(date),
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Build header row with only the first column (for fixed column overlay)
   TableRow _buildHeaderRowFirstColumnOnly(BuildContext context) {
     return TableRow(
@@ -145,19 +174,9 @@ class SiteForecastTable extends StatelessWidget {
 
   /// Build data row with only the first column (for fixed column overlay)
   TableRow _buildDataRowFirstColumnOnly(BuildContext context, int dayIndex) {
-    final date = DateTime.now().add(Duration(days: dayIndex));
-
     return TableRow(
       children: [
-        Container(
-          height: FlyabilityConstants.cellSize,
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 4.0),
-          child: Text(
-            _formatDate(date),
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-          ),
-        ),
+        _buildDateCell(context, dayIndex),
       ],
     );
   }

@@ -14,6 +14,10 @@ class MultiSiteFlyabilityTable extends StatelessWidget {
   final double maxWindSpeed;
   final double cautionWindSpeed;
 
+  /// A site name opens that site's page when this is set. The forecast has two
+  /// tables with site rows, and a site name means the same thing in both.
+  final void Function(ParaglidingSite site)? onSiteTap;
+
   const MultiSiteFlyabilityTable({
     super.key,
     required this.sites,
@@ -21,6 +25,7 @@ class MultiSiteFlyabilityTable extends StatelessWidget {
     required this.date,
     required this.maxWindSpeed,
     required this.cautionWindSpeed,
+    this.onSiteTap,
   });
 
   @override
@@ -93,20 +98,7 @@ class MultiSiteFlyabilityTable extends StatelessWidget {
     return TableRow(
       children: [
         // Site name cell
-        Container(
-          height: FlyabilityConstants.cellSize,
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 4.0),
-          child: Tooltip(
-            message: site.name,
-            child: Text(
-              site.name,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-            ),
-          ),
-        ),
+        _buildSiteNameCell(context, site),
         // Hour cells
         ...List.generate(FlyabilityConstants.hoursToShow, (hourIndex) {
           if (hourIndex >= siteWindData.length || siteWindData[hourIndex] == null) {
@@ -140,21 +132,37 @@ class MultiSiteFlyabilityTable extends StatelessWidget {
   TableRow _buildSiteRowFirstColumnOnly(BuildContext context, ParaglidingSite site) {
     return TableRow(
       children: [
-        Container(
-          height: FlyabilityConstants.cellSize,
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 4.0),
-          child: Tooltip(
-            message: site.name,
-            child: Text(
-              site.name,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-            ),
-          ),
-        ),
+        _buildSiteNameCell(context, site),
       ],
+    );
+  }
+
+  /// The site name cell, tappable when [onSiteTap] is set.
+  ///
+  /// Built once for both tables: the fixed-column overlay is what the finger
+  /// actually lands on, so a cell that is only tappable in the full table is
+  /// a cell that is not tappable at all.
+  Widget _buildSiteNameCell(BuildContext context, ParaglidingSite site) {
+    final cell = Container(
+      height: FlyabilityConstants.cellSize,
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 4.0),
+      child: Tooltip(
+        message: site.name,
+        child: Text(
+          site.name,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+          overflow: TextOverflow.ellipsis,
+          maxLines: 1,
+        ),
+      ),
+    );
+
+    if (onSiteTap == null) return cell;
+
+    return InkWell(
+      onTap: () => onSiteTap!(site),
+      child: cell,
     );
   }
 

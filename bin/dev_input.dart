@@ -225,6 +225,9 @@ class _VmClient {
         _expectArgs(command, args, 3, 'X Y DY');
         await _scroll(
             _num(args[0], 'X'), _num(args[1], 'Y'), _num(args[2], 'DY'));
+      case 'hover':
+        _expectArgs(command, args, 2, 'X Y');
+        await _hover(_num(args[0], 'X'), _num(args[1], 'Y'));
       case 'drag':
         if (args.length < 4 || args.length > 5) {
           throw _InputError('drag takes X1 Y1 X2 Y2 [MS], got ${args.length} '
@@ -239,7 +242,7 @@ class _VmClient {
         );
       default:
         throw _InputError("unknown command '$command' "
-            '(expected tap, scroll or drag)');
+            '(expected tap, hover, scroll or drag)');
     }
   }
 
@@ -274,6 +277,20 @@ class _VmClient {
         'const PointerScrollEvent(position: ${_offset(x, y)}, '
         'kind: PointerDeviceKind.mouse, '
         'scrollDelta: ${_offset(0, dy)}));');
+  }
+
+  /// Moves the mouse over a point without pressing a button.
+  ///
+  /// A hover is its own event type in Flutter, and it is what Tooltip and
+  /// MouseRegion listen for. A tap does not stand in for it: the button down
+  /// arrives first, and nothing hovers. This goes through
+  /// `GestureBinding.handlePointerEvent` like the rest, and RendererBinding
+  /// feeds the same event to MouseTracker, so the framework treats it as a
+  /// real mouse entering the target.
+  Future<void> _hover(double x, double y) async {
+    await _dispatch('GestureBinding.instance.handlePointerEvent('
+        'const PointerHoverEvent(position: ${_offset(x, y)}, '
+        'pointer: $_pointerId, kind: PointerDeviceKind.mouse));');
   }
 
   Future<void> _drag(

@@ -9,6 +9,12 @@ class WindRoseWidget extends StatelessWidget {
   final Color? centerDotColor; // Optional color for center dot based on flyability
   final String? centerDotTooltip; // Optional tooltip for center dot showing flyability status
 
+  /// Whether the rose casts its own shadow.
+  ///
+  /// Off when the rose sits on a plate that already casts one: two shadows a
+  /// few pixels apart read as a smudge around the disc.
+  final bool showShadow;
+
   const WindRoseWidget({
     super.key,
     required this.launchableDirections,
@@ -17,6 +23,7 @@ class WindRoseWidget extends StatelessWidget {
     this.windDirection,
     this.centerDotColor,
     this.centerDotTooltip,
+    this.showShadow = true,
   });
 
   @override
@@ -26,13 +33,15 @@ class WindRoseWidget extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: showShadow
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.1),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
       ),
       child: CustomPaint(
         size: Size(size, size),

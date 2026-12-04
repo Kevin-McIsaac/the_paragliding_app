@@ -48,7 +48,11 @@ extension SiteSelectionModeExtension on SiteSelectionMode {
 }
 
 class MultiSiteFlyabilityScreen extends StatefulWidget {
-  const MultiSiteFlyabilityScreen({super.key});
+  /// Forwarded to the site page a site name opens, so a favourite changed
+  /// there reaches the Sites tab. The shell owns that refresh, not this tab.
+  final VoidCallback? onDataChanged;
+
+  const MultiSiteFlyabilityScreen({super.key, this.onDataChanged});
 
   @override
   State<MultiSiteFlyabilityScreen> createState() => MultiSiteFlyabilityScreenState();
@@ -753,6 +757,7 @@ class MultiSiteFlyabilityScreenState extends State<MultiSiteFlyabilityScreen> wi
                                   windDataByDay: _prepareWeekData(),
                                   maxWindSpeed: _maxWindSpeed,
                                   cautionWindSpeed: _cautionWindSpeed,
+                                  onDataChanged: widget.onDataChanged,
                                 ),
                               ],
                             ),

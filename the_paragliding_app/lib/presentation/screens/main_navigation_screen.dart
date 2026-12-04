@@ -155,7 +155,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             onDataChanged: _handleDataChanged,
             onRefreshAllTabs: refreshAllTabs,
           )),
-          _buildTab(1, () => MultiSiteFlyabilityScreen(key: _forecastKey)),
+          _buildTab(1, () => MultiSiteFlyabilityScreen(
+            key: _forecastKey,
+            // A site name in the forecast opens the site page. A favourite
+            // toggled there must reach the Sites tab, which owns favorites.
+            onDataChanged: _refreshNearbySites,
+          )),
           _buildTab(2, () => FlightListScreen(
             key: _flightListKey,
             onDataChanged: _handleDataChanged,

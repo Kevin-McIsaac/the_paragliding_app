@@ -5,6 +5,13 @@ import '../../data/models/wind_data.dart';
 import '../../data/models/wind_forecast.dart';
 import '../../utils/flyability_helper.dart';
 import '../../utils/flyability_constants.dart';
+import 'wind_rose_widget.dart';
+
+/// Whether the hover tooltip draws the site's wind rose above its text.
+///
+/// This is the rollback switch. Set it to false and every flyability cell
+/// returns to the plain text tooltip, with no other edit.
+const bool kWindRoseInCellTooltip = true;
 
 /// Reusable flyability cell widget displaying wind conditions with color-coded background
 ///
@@ -12,7 +19,8 @@ import '../../utils/flyability_constants.dart';
 /// - Color-coded background (green/yellow/red) based on flyability
 /// - Wind arrow showing direction
 /// - Wind speed and gusts in km/h (format: "speed-gusts")
-/// - Tooltip with detailed flyability information
+/// - Tooltip with detailed flyability information, and the site's wind rose so
+///   the wind arrow can be read against the launchable sectors
 class FlyabilityCellWidget extends StatelessWidget {
   final WindData windData;
   final ParaglidingSite site;
@@ -54,45 +62,100 @@ class FlyabilityCellWidget extends StatelessWidget {
       maxSpeed: maxWindSpeed,
     );
 
-    return Tooltip(
-      message: tooltipMessage,
-      child: Container(
-        height: size,
-        color: bgColor,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // Wind arrow and speed with white color for contrast
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Wind arrow points where wind is blowing TO (meteorological convention)
-                // Wind direction = FROM direction, so add 180° to point downwind
-                Transform.rotate(
-                  angle: (windData.directionDegrees + 180) * (pi / 180),
-                  child: const Icon(
-                    Icons.arrow_upward,
-                    size: 12,
-                    color: Colors.white,
-                  ),
+    final cell = Container(
+      height: size,
+      color: bgColor,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Wind arrow and speed with white color for contrast
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Wind arrow points where wind is blowing TO (meteorological convention)
+              // Wind direction = FROM direction, so add 180° to point downwind
+              Transform.rotate(
+                angle: (windData.directionDegrees + 180) * (pi / 180),
+                child: const Icon(
+                  Icons.arrow_upward,
+                  size: 12,
+                  color: Colors.white,
                 ),
-                const SizedBox(height: 1),
-                Text(
-                  windData.gustsKmh != null
-                      ? '${windData.speedKmh.round()}-${windData.gustsKmh!.round()}'
-                      : '${windData.speedKmh.round()}',
-                  style: const TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    height: 1.0,
-                    color: Colors.white,
-                  ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                windData.gustsKmh != null
+                    ? '${windData.speedKmh.round()}-${windData.gustsKmh!.round()}'
+                    : '${windData.speedKmh.round()}',
+                style: const TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                  height: 1.0,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    // A site with no launchable directions has no sectors to draw. The text
+    // tooltip already says so, so it stands alone.
+    if (!kWindRoseInCellTooltip || site.windDirections.isEmpty) {
+      return Tooltip(message: tooltipMessage, child: cell);
+    }
+
+    // The rose is the size of the one in the site header (72), so the sectors
+    // read the same on hover as on the page. There is no card: the rose floats
+    // with its own shadow, like the header's. A background only framed it and
+    // swallowed the direction labels, which are painted outside the disc.
+    //
+    // The tooltip's semantics cannot come from the rose, and an empty span
+    // would announce a placeholder, so the sentence moves to a label. Screen
+    // readers keep it and sighted users do not see it.
+    return Semantics(
+      label: tooltipMessage,
+      child: Tooltip(
+        excludeFromSemantics: true,
+        decoration: const BoxDecoration(),
+        padding: EdgeInsets.zero,
+        richMessage: WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Container(
+            width: 88,
+            height: 88,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Theme.of(context).colorScheme.surface,
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+                width: 1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.15),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
                 ),
               ],
             ),
-          ],
+            // The direction labels are painted outside the disc, so the plate
+            // is bigger than the rose: 8px of white keeps them off the table.
+            child: WindRoseWidget(
+              launchableDirections: site.windDirections,
+              size: 72,
+              windSpeed: windData.speedKmh,
+              windDirection: windData.directionDegrees,
+              centerDotColor: bgColor,
+              // The plate casts the shadow; a second one would ring the disc.
+              showShadow: false,
+            ),
+          ),
         ),
+        child: cell,
       ),
     );
   }
