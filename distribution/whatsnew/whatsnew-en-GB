@@ -1,7 +1,11 @@
-• Location now asks for approximate location only. Nearby sites and the
-  map still start from where you are.
+• Tap a site name, or a day's cell, in Forecast to open that site's
+  page. A cell opens straight to that day's comparison of all weather
+  models.
 
-• Precise GPS was never needed, so the app no longer requests it. This
-  meets the new Google Play location rules.
+• On a site's forecast, tap a date to compare every weather model for
+  that day. Your chosen models are shared across the app.
 
-• Your flight log and all other features are unchanged.
+• Hovering a forecast cell shows the site's wind rose, so you can see
+  how close the wind is to the directions you can launch in.
+
+• The site forecast table now has a Next 7 Days heading.
