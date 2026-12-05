@@ -191,7 +191,6 @@ class _ForecastComparisonPanelState extends State<ForecastComparisonPanel> {
             padding: const EdgeInsets.only(top: 8.0, bottom: 16.0),
             child: MultiModelForecastTable(
               site: widget.site,
-              date: widget.date,
               windDataByModel: _data!,
               maxWindSpeed: widget.maxWindSpeed,
               cautionWindSpeed: widget.cautionWindSpeed,

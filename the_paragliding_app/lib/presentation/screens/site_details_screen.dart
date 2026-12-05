@@ -226,7 +226,6 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
   static const double _headerSymbolSize = 72.0;
 
   // Forecast table constants
-  static const double _dayColumnWidth = 80.0;
   static const int _startHour = 7;
   static const int _endHour = 19;
   static const int _hoursToShow = 13; // 7am to 7pm inclusive
@@ -1640,10 +1639,10 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
       return const Center(child: Text('No forecast data available'));
     }
 
-    // The table's height is fixed by its 7 rows, and FixedColumnTable handles
-    // horizontal scrolling internally, so it needs no height cap of its own -
-    // the tab scrolls it if the sheet is too short to show it whole. The
-    // ConstrainedBox(maxHeight: 390) that used to be here neither scrolled
+    // The table's height is fixed by its 13 hour rows, and FixedColumnTable
+    // handles horizontal scrolling internally, so it needs no height cap of
+    // its own - the tab scrolls it if the sheet is too short to show it whole.
+    // The ConstrainedBox(maxHeight: 390) that used to be here neither scrolled
     // nor clipped: one extra row and it painted overflow stripes.
     return RefreshIndicator(
       onRefresh: _loadWindForecast,
@@ -1726,7 +1725,6 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
       windDataByDay: windDataByDay,
       maxWindSpeed: widget.maxWindSpeed,
       cautionWindSpeed: widget.cautionWindSpeed,
-      dateColumnWidth: _dayColumnWidth,
       selectedDayIndex: _selectedComparisonDayIndex,
       onDayTap: _onForecastDayTap,
     );

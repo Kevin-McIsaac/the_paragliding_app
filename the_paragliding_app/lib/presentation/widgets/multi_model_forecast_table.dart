@@ -1,38 +1,34 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../data/models/paragliding_site.dart';
 import '../../data/models/wind_data.dart';
 import '../../data/models/weather_model.dart';
 import '../../utils/flyability_constants.dart';
 import 'flyability_cell.dart';
-import 'fixed_column_table.dart';
 
 /// Widget for displaying hourly flyability forecast from multiple weather models
 ///
-/// Shows a Model × Hours table with:
-/// - N rows (one for each weather model)
-/// - 13 columns (hours from 7am to 7pm)
+/// Shows an Hours × Models table with:
+/// - 13 rows (hours from 7am to 7pm)
+/// - one column per weather model
 /// - Color-coded flyability cells using FlyabilityCellWidget
 ///
-/// The currently selected model from preferences is highlighted
+/// The hour is the row label, so each model reads down its own column. The
+/// model columns divide the available width, and only the hour label column
+/// is a fixed width. The currently selected model column is tinted.
 class MultiModelForecastTable extends StatelessWidget {
   final ParaglidingSite site;
-  final DateTime date;
   final Map<WeatherModel, List<WindData?>> windDataByModel; // model -> hourly data (7am-7pm)
   final double maxWindSpeed;
   final double cautionWindSpeed;
   final WeatherModel? selectedModel; // Currently selected model to highlight
-  final double? modelColumnWidth;
 
   const MultiModelForecastTable({
     super.key,
     required this.site,
-    required this.date,
     required this.windDataByModel,
     required this.maxWindSpeed,
     required this.cautionWindSpeed,
     this.selectedModel,
-    this.modelColumnWidth = 90.0,
   });
 
   @override
@@ -50,48 +46,47 @@ class MultiModelForecastTable extends StatelessWidget {
       width: 1.0,
     );
 
-    return FixedColumnTable(
-      firstColumnWidth: modelColumnWidth!,
-      fullTable: Table(
-        defaultColumnWidth: const FixedColumnWidth(FlyabilityConstants.cellSize),
-        columnWidths: {
-          0: FixedColumnWidth(modelColumnWidth!),
-        },
-        border: tableBorder,
-        children: [
-          _buildHeaderRow(context),
-          ...models.map((model) => _buildModelRow(context, model)),
-        ],
-      ),
-      firstColumnTable: Table(
-        columnWidths: {
-          0: FixedColumnWidth(modelColumnWidth!),
-        },
-        border: tableBorder,
-        children: [
-          _buildHeaderRowFirstColumnOnly(context),
-          ...models.map((model) => _buildModelRowFirstColumnOnly(context, model)),
-        ],
+    // Align loosens the tight width a stretched Column hands down, so the
+    // ConstrainedBox cap can actually apply on a wide screen. Without it the
+    // table fills the whole tab and the columns grow with it.
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: FlyabilityConstants.tableMaxWidth(models.length),
+        ),
+        child: Table(
+          defaultColumnWidth: const FlexColumnWidth(),
+          columnWidths: const {
+            0: FixedColumnWidth(FlyabilityConstants.timeColumnWidth),
+          },
+          border: tableBorder,
+          children: [
+            _buildHeaderRow(context, models),
+            ...List.generate(
+              FlyabilityConstants.hoursToShow,
+              (hourIndex) => _buildHourRow(context, models, hourIndex),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  TableRow _buildHeaderRow(BuildContext context) {
+  /// The header row: the hour label, then one model per column.
+  TableRow _buildHeaderRow(BuildContext context, List<WeatherModel> models) {
     return TableRow(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
       ),
       children: [
-        _buildHeaderCell(context, _formatDate(date), isFirst: true),
-        ...List.generate(
-          FlyabilityConstants.hoursToShow,
-          (hour) => _buildHeaderCell(context, '${hour + FlyabilityConstants.startHour}h'),
-        ),
+        _buildHeaderCell('Time', isFirst: true),
+        ...models.map((model) => _buildModelHeaderCell(context, model)),
       ],
     );
   }
 
-  Widget _buildHeaderCell(BuildContext context, String text, {bool isFirst = false}) {
+  Widget _buildHeaderCell(String text, {bool isFirst = false}) {
     return Container(
       height: FlyabilityConstants.cellSize,
       alignment: Alignment.center,
@@ -106,72 +101,96 @@ class MultiModelForecastTable extends StatelessWidget {
     );
   }
 
-  TableRow _buildModelRow(BuildContext context, WeatherModel model) {
+  /// The column header for one model, tinted when that model is selected.
+  Widget _buildModelHeaderCell(BuildContext context, WeatherModel model) {
+    final isSelected = model == selectedModel;
+
+    return Tooltip(
+      message: '${model.displayName}\n${model.description}',
+      child: Container(
+        height: FlyabilityConstants.cellSize,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 2.0),
+        decoration: isSelected
+            ? BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.2),
+              )
+            : null,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(
+                model.abbrev,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  color: isSelected ? Theme.of(context).colorScheme.primary : null,
+                ),
+              ),
+            ),
+            if (isSelected) ...[
+              const SizedBox(width: 2),
+              Icon(
+                Icons.check_circle,
+                size: 10,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// One hour row: the hour label, then that hour's cell for every model.
+  TableRow _buildHourRow(BuildContext context, List<WeatherModel> models, int hourIndex) {
+    return TableRow(
+      children: [
+        _buildHourLabelCell(hourIndex),
+        ...models.map((model) => _buildModelDataCell(context, model, hourIndex)),
+      ],
+    );
+  }
+
+  Widget _buildHourLabelCell(int hourIndex) {
+    return Container(
+      height: FlyabilityConstants.cellSize,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 4.0),
+      child: Text(
+        '${hourIndex + FlyabilityConstants.startHour}h',
+        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+      ),
+    );
+  }
+
+  Widget _buildModelDataCell(BuildContext context, WeatherModel model, int hourIndex) {
     final modelWindData = windDataByModel[model];
     final isSelected = model == selectedModel;
 
-    return TableRow(
-      decoration: isSelected
-          ? BoxDecoration(
-              color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.1),
-            )
-          : null,
-      children: [
-        // Model name cell
-        Container(
-          height: FlyabilityConstants.cellSize,
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 4.0),
-          decoration: isSelected
-              ? BoxDecoration(
-                  border: Border(
-                    left: BorderSide(
-                      color: Theme.of(context).colorScheme.primary,
-                      width: 3,
-                    ),
-                  ),
-                )
-              : null,
-          child: Tooltip(
-            message: '${model.displayName}\n${model.description}',
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    model.abbrev,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                      color: isSelected ? Theme.of(context).colorScheme.primary : null,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (isSelected)
-                  Icon(
-                    Icons.check_circle,
-                    size: 14,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-              ],
-            ),
-          ),
-        ),
-        // Hour cells (7am-7pm)
-        ...List.generate(FlyabilityConstants.hoursToShow, (hourIndex) {
-          if (modelWindData == null || hourIndex >= modelWindData.length || modelWindData[hourIndex] == null) {
-            return _buildEmptyCell();
-          }
+    Widget cell;
+    if (modelWindData == null ||
+        hourIndex >= modelWindData.length ||
+        modelWindData[hourIndex] == null) {
+      cell = _buildEmptyCell();
+    } else {
+      cell = FlyabilityCellWidget(
+        windData: modelWindData[hourIndex]!,
+        site: site,
+        maxWindSpeed: maxWindSpeed,
+        cautionWindSpeed: cautionWindSpeed,
+      );
+    }
 
-          final windData = modelWindData[hourIndex]!;
-          return FlyabilityCellWidget(
-            windData: windData,
-            site: site,
-            maxWindSpeed: maxWindSpeed,
-            cautionWindSpeed: cautionWindSpeed,
-          );
-        }),
-      ],
+    if (!isSelected) return cell;
+
+    return Container(
+      color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.1),
+      child: cell,
     );
   }
 
@@ -180,83 +199,6 @@ class MultiModelForecastTable extends StatelessWidget {
       height: FlyabilityConstants.cellSize,
       alignment: Alignment.center,
       child: const Text('-', style: TextStyle(fontSize: 10, color: Colors.grey)),
-    );
-  }
-
-  String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final checkDate = DateTime(date.year, date.month, date.day);
-
-    if (checkDate == today) return 'Today';
-    if (checkDate == today.add(const Duration(days: 1))) return 'Tomorrow';
-
-    // Format as "Mon 23" or "Tue 24"
-    return DateFormat('EEE d').format(date);
-  }
-
-  /// Build header row with only the first column (for fixed column overlay)
-  TableRow _buildHeaderRowFirstColumnOnly(BuildContext context) {
-    return TableRow(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-      ),
-      children: [
-        _buildHeaderCell(context, _formatDate(date), isFirst: true),
-      ],
-    );
-  }
-
-  /// Build model row with only the first column (for fixed column overlay)
-  TableRow _buildModelRowFirstColumnOnly(BuildContext context, WeatherModel model) {
-    final isSelected = model == selectedModel;
-    return TableRow(
-      decoration: isSelected
-          ? BoxDecoration(
-              color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.1),
-            )
-          : null,
-      children: [
-        Container(
-          height: FlyabilityConstants.cellSize,
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 4.0),
-          decoration: isSelected
-              ? BoxDecoration(
-                  border: Border(
-                    left: BorderSide(
-                      color: Theme.of(context).colorScheme.primary,
-                      width: 3,
-                    ),
-                  ),
-                )
-              : null,
-          child: Tooltip(
-            message: '${model.displayName}\n${model.description}',
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    model.abbrev,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                      color: isSelected ? Theme.of(context).colorScheme.primary : null,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (isSelected)
-                  Icon(
-                    Icons.check_circle,
-                    size: 14,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
