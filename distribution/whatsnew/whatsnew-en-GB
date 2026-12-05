@@ -1,11 +1,8 @@
-• Tap a site name, or a day's cell, in Forecast to open that site's
-  page. A cell opens straight to that day's comparison of all weather
-  models.
+• On a site's forecast, time runs down the side now, and each day or
+  weather model is a column, so one day reads top to bottom.
 
-• On a site's forecast, tap a date to compare every weather model for
-  that day. Your chosen models are shared across the app.
+• Forecast dates show the weekday and day number, like Sat 6, instead of
+  Today and Tomorrow.
 
-• Hovering a forecast cell shows the site's wind rose, so you can see
-  how close the wind is to the directions you can launch in.
-
-• The site forecast table now has a Next 7 Days heading.
+• The wind rose that appears when you hover a forecast cell now floats
+  above the table on a soft shadow.
