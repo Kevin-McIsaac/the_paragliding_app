@@ -135,17 +135,16 @@ class FlyabilityCellWidget extends StatelessWidget {
                 // Contact shadow: a tight, near shadow that pins the disc to
                 // the table.
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.16),
-                  blurRadius: 3,
+                  color: Colors.black.withValues(alpha: 0.20),
+                  blurRadius: 4,
                   offset: const Offset(0, 2),
                 ),
-                // Key shadow: the wide downward throw. A 0.18 alpha at 14 px
-                // blur darkened the cells below the disc by about 10%, which
-                // read as nothing. This one is meant to be seen.
+                // Key shadow: the wide downward throw that reads as height.
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.26),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
+                  color: Colors.black.withValues(alpha: 0.34),
+                  blurRadius: 22,
+                  offset: const Offset(0, 10),
+                  spreadRadius: 1,
                 ),
               ],
             ),
