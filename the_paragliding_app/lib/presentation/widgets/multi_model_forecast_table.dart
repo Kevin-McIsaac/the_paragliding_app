@@ -4,7 +4,6 @@ import '../../data/models/wind_data.dart';
 import '../../data/models/weather_model.dart';
 import '../../utils/flyability_constants.dart';
 import 'flyability_cell.dart';
-import 'fixed_column_table.dart';
 
 /// Widget for displaying hourly flyability forecast from multiple weather models
 ///
@@ -14,31 +13,22 @@ import 'fixed_column_table.dart';
 /// - Color-coded flyability cells using FlyabilityCellWidget
 ///
 /// The hour is the row label, so each model reads down its own column. The
-/// currently selected model column is tinted.
+/// model columns divide the available width, and only the hour label column
+/// is a fixed width. The currently selected model column is tinted.
 class MultiModelForecastTable extends StatelessWidget {
   final ParaglidingSite site;
-  final DateTime date;
   final Map<WeatherModel, List<WindData?>> windDataByModel; // model -> hourly data (7am-7pm)
   final double maxWindSpeed;
   final double cautionWindSpeed;
   final WeatherModel? selectedModel; // Currently selected model to highlight
 
-  /// Width of each model column, in the header and in the body.
-  final double modelColumnWidth;
-
-  /// Width of the fixed hour-label column on the left.
-  final double timeColumnWidth;
-
   const MultiModelForecastTable({
     super.key,
     required this.site,
-    required this.date,
     required this.windDataByModel,
     required this.maxWindSpeed,
     required this.cautionWindSpeed,
     this.selectedModel,
-    this.modelColumnWidth = 44.0,
-    this.timeColumnWidth = 44.0,
   });
 
   @override
@@ -56,34 +46,29 @@ class MultiModelForecastTable extends StatelessWidget {
       width: 1.0,
     );
 
-    return FixedColumnTable(
-      firstColumnWidth: timeColumnWidth,
-      fullTable: Table(
-        defaultColumnWidth: FixedColumnWidth(modelColumnWidth),
-        columnWidths: {
-          0: FixedColumnWidth(timeColumnWidth),
-        },
-        border: tableBorder,
-        children: [
-          _buildHeaderRow(context, models),
-          ...List.generate(
-            FlyabilityConstants.hoursToShow,
-            (hourIndex) => _buildHourRow(context, models, hourIndex),
-          ),
-        ],
-      ),
-      firstColumnTable: Table(
-        columnWidths: {
-          0: FixedColumnWidth(timeColumnWidth),
-        },
-        border: tableBorder,
-        children: [
-          _buildHeaderRowFirstColumnOnly(context),
-          ...List.generate(
-            FlyabilityConstants.hoursToShow,
-            _buildHourRowFirstColumnOnly,
-          ),
-        ],
+    // Align loosens the tight width a stretched Column hands down, so the
+    // ConstrainedBox cap can actually apply on a wide screen. Without it the
+    // table fills the whole tab and the columns grow with it.
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: FlyabilityConstants.tableMaxWidth(models.length),
+        ),
+        child: Table(
+          defaultColumnWidth: const FlexColumnWidth(),
+          columnWidths: const {
+            0: FixedColumnWidth(FlyabilityConstants.timeColumnWidth),
+          },
+          border: tableBorder,
+          children: [
+            _buildHeaderRow(context, models),
+            ...List.generate(
+              FlyabilityConstants.hoursToShow,
+              (hourIndex) => _buildHourRow(context, models, hourIndex),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -95,13 +80,13 @@ class MultiModelForecastTable extends StatelessWidget {
         color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
       ),
       children: [
-        _buildHeaderCell(context, 'Time', isFirst: true),
+        _buildHeaderCell('Time', isFirst: true),
         ...models.map((model) => _buildModelHeaderCell(context, model)),
       ],
     );
   }
 
-  Widget _buildHeaderCell(BuildContext context, String text, {bool isFirst = false}) {
+  Widget _buildHeaderCell(String text, {bool isFirst = false}) {
     return Container(
       height: FlyabilityConstants.cellSize,
       alignment: Alignment.center,
@@ -214,27 +199,6 @@ class MultiModelForecastTable extends StatelessWidget {
       height: FlyabilityConstants.cellSize,
       alignment: Alignment.center,
       child: const Text('-', style: TextStyle(fontSize: 10, color: Colors.grey)),
-    );
-  }
-
-  /// Build header row with only the first column (for fixed column overlay)
-  TableRow _buildHeaderRowFirstColumnOnly(BuildContext context) {
-    return TableRow(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-      ),
-      children: [
-        _buildHeaderCell(context, 'Time', isFirst: true),
-      ],
-    );
-  }
-
-  /// Build an hour row with only the first column (for fixed column overlay)
-  TableRow _buildHourRowFirstColumnOnly(int hourIndex) {
-    return TableRow(
-      children: [
-        _buildHourLabelCell(hourIndex),
-      ],
     );
   }
 }

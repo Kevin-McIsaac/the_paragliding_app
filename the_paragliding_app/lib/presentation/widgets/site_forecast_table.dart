@@ -4,7 +4,6 @@ import '../../data/models/paragliding_site.dart';
 import '../../data/models/wind_data.dart';
 import '../../utils/flyability_constants.dart';
 import 'flyability_cell.dart';
-import 'fixed_column_table.dart';
 
 /// Shared widget for displaying a single site's 7-day flyability forecast
 ///
@@ -13,8 +12,11 @@ import 'fixed_column_table.dart';
 /// - one column per day (7 days)
 /// - Color-coded flyability cells using FlyabilityCellWidget
 ///
-/// The hour is the row label, so each day reads down its own column. A date
-/// column header is tappable when [onDayTap] is set. The site page uses that
+/// The hour is the row label, so each day reads down its own column. The day
+/// columns divide the available width, and only the hour label column is a
+/// fixed width, so the table fits without a sideways scroll.
+///
+/// A date header is tappable when [onDayTap] is set. The site page uses that
 /// to open the model comparison for that day.
 ///
 /// Note: Attribution bar should be added by parent widget using ForecastAttributionBar
@@ -23,12 +25,6 @@ class SiteForecastTable extends StatelessWidget {
   final Map<int, List<WindData?>> windDataByDay; // dayIndex (0-6) -> hourly data (7am-7pm)
   final double maxWindSpeed;
   final double cautionWindSpeed;
-
-  /// Width of each day column, in the header and in the body.
-  final double dayColumnWidth;
-
-  /// Width of the fixed hour-label column on the left.
-  final double timeColumnWidth;
 
   /// Called with the tapped day index (0-6). Null leaves the dates read-only.
   final ValueChanged<int>? onDayTap;
@@ -42,8 +38,6 @@ class SiteForecastTable extends StatelessWidget {
     required this.windDataByDay,
     required this.maxWindSpeed,
     required this.cautionWindSpeed,
-    this.dayColumnWidth = 44.0,
-    this.timeColumnWidth = 44.0,
     this.onDayTap,
     this.selectedDayIndex,
   });
@@ -55,34 +49,26 @@ class SiteForecastTable extends StatelessWidget {
       width: 1.0,
     );
 
-    return FixedColumnTable(
-      firstColumnWidth: timeColumnWidth,
-      fullTable: Table(
-        defaultColumnWidth: FixedColumnWidth(dayColumnWidth),
-        columnWidths: {
-          0: FixedColumnWidth(timeColumnWidth),
-        },
-        border: tableBorder,
-        children: [
-          _buildHeaderRow(context),
-          ...List.generate(
-            FlyabilityConstants.hoursToShow,
-            (hourIndex) => _buildHourRow(context, hourIndex),
-          ),
-        ],
-      ),
-      firstColumnTable: Table(
-        columnWidths: {
-          0: FixedColumnWidth(timeColumnWidth),
-        },
-        border: tableBorder,
-        children: [
-          _buildHeaderRowFirstColumnOnly(context),
-          ...List.generate(
-            FlyabilityConstants.hoursToShow,
-            _buildHourRowFirstColumnOnly,
-          ),
-        ],
+    // Align loosens the tight width a stretched Column hands down, so the
+    // ConstrainedBox cap can actually apply on a wide screen. Without it the
+    // table fills the whole tab and the columns grow with it.
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: FlyabilityConstants.tableMaxWidth(7),
+        ),
+        child: Table(
+          defaultColumnWidth: const FlexColumnWidth(),
+          columnWidths: const {
+            0: FixedColumnWidth(FlyabilityConstants.timeColumnWidth),
+          },
+          border: tableBorder,
+          children: [
+            _buildHeaderRow(context),
+            ...List.generate(FlyabilityConstants.hoursToShow, _buildHourRow),
+          ],
+        ),
       ),
     );
   }
@@ -116,9 +102,6 @@ class SiteForecastTable extends StatelessWidget {
   }
 
   /// The date header for one day column, tappable when [onDayTap] is set.
-  ///
-  /// The fixed-column overlay only carries the hour labels now, so this cell
-  /// is the single copy the finger can reach.
   Widget _buildDayHeaderCell(BuildContext context, int dayIndex) {
     final date = DateTime.now().add(Duration(days: dayIndex));
     final isSelected = selectedDayIndex == dayIndex;
@@ -159,7 +142,7 @@ class SiteForecastTable extends StatelessWidget {
   }
 
   /// One hour row: the hour label, then that hour's cell for every day.
-  TableRow _buildHourRow(BuildContext context, int hourIndex) {
+  TableRow _buildHourRow(int hourIndex) {
     return TableRow(
       children: [
         _buildHourLabelCell(hourIndex),
@@ -193,27 +176,6 @@ class SiteForecastTable extends StatelessWidget {
       site: site,
       maxWindSpeed: maxWindSpeed,
       cautionWindSpeed: cautionWindSpeed,
-    );
-  }
-
-  /// Build header row with only the first column (for fixed column overlay)
-  TableRow _buildHeaderRowFirstColumnOnly(BuildContext context) {
-    return TableRow(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-      ),
-      children: [
-        _buildHeaderCell('Time', isFirst: true),
-      ],
-    );
-  }
-
-  /// Build an hour row with only the first column (for fixed column overlay)
-  TableRow _buildHourRowFirstColumnOnly(int hourIndex) {
-    return TableRow(
-      children: [
-        _buildHourLabelCell(hourIndex),
-      ],
     );
   }
 

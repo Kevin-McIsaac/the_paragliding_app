@@ -48,9 +48,9 @@ void main() {
     await tester.pumpWidget(harness(onDayTap: taps.add));
 
     // The hour is the row label, so each date is a single column header.
-    // The fixed-column overlay carries only the hour labels.
-    expect(find.text('Time'), findsNWidgets(2));
-    expect(find.text('7h'), findsNWidgets(2));
+    // One plain table, so each label appears once.
+    expect(find.text('Time'), findsOneWidget);
+    expect(find.text('7h'), findsOneWidget);
     expect(find.text(weekday(0)), findsOneWidget);
     expect(find.text(dayNumber(0)), findsOneWidget);
 

@@ -7,6 +7,17 @@ class FlyabilityConstants {
   static const double siteColumnWidth = 120.0;
   static const double headerHeight = 36.0;
 
+  // Width of the fixed hour-label column in the site forecast tables, and the
+  // width one day or model column wants. On a wide screen the table stops at
+  // these widths. On a narrow screen the data columns shrink together.
+  static const double timeColumnWidth = 44.0;
+  static const double dataColumnWidth = 44.0;
+
+  /// The natural width of a site forecast table with [dataColumns] columns
+  /// beside the hour label. The table grows no wider than this.
+  static double tableMaxWidth(int dataColumns) =>
+      timeColumnWidth + dataColumns * dataColumnWidth;
+
   // Time range constants
   static const int startHour = 7;  // 7am
   static const int endHour = 19;   // 7pm
