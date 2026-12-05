@@ -8,13 +8,14 @@ import 'fixed_column_table.dart';
 
 /// Shared widget for displaying a single site's 7-day flyability forecast
 ///
-/// Displays a Date × Hours table with:
-/// - 7 rows (days)
-/// - 13 columns (hours from 7am to 7pm)
+/// Displays an Hours × Dates table with:
+/// - 13 rows (hours from 7am to 7pm)
+/// - one column per day (7 days)
 /// - Color-coded flyability cells using FlyabilityCellWidget
 ///
-/// A date row is tappable when [onDayTap] is set. The site page uses that to
-/// open the model comparison for that day.
+/// The hour is the row label, so each day reads down its own column. A date
+/// column header is tappable when [onDayTap] is set. The site page uses that
+/// to open the model comparison for that day.
 ///
 /// Note: Attribution bar should be added by parent widget using ForecastAttributionBar
 class SiteForecastTable extends StatelessWidget {
@@ -22,12 +23,17 @@ class SiteForecastTable extends StatelessWidget {
   final Map<int, List<WindData?>> windDataByDay; // dayIndex (0-6) -> hourly data (7am-7pm)
   final double maxWindSpeed;
   final double cautionWindSpeed;
-  final double? dateColumnWidth;
+
+  /// Width of each day column, in the header and in the body.
+  final double dayColumnWidth;
+
+  /// Width of the fixed hour-label column on the left.
+  final double timeColumnWidth;
 
   /// Called with the tapped day index (0-6). Null leaves the dates read-only.
   final ValueChanged<int>? onDayTap;
 
-  /// The day whose comparison is open, if any. Highlights that row.
+  /// The day whose comparison is open, if any. Highlights that column.
   final int? selectedDayIndex;
 
   const SiteForecastTable({
@@ -36,7 +42,8 @@ class SiteForecastTable extends StatelessWidget {
     required this.windDataByDay,
     required this.maxWindSpeed,
     required this.cautionWindSpeed,
-    this.dateColumnWidth = 80.0,
+    this.dayColumnWidth = 44.0,
+    this.timeColumnWidth = 44.0,
     this.onDayTap,
     this.selectedDayIndex,
   });
@@ -49,42 +56,46 @@ class SiteForecastTable extends StatelessWidget {
     );
 
     return FixedColumnTable(
-      firstColumnWidth: dateColumnWidth!,
+      firstColumnWidth: timeColumnWidth,
       fullTable: Table(
-        defaultColumnWidth: const FixedColumnWidth(FlyabilityConstants.cellSize),
+        defaultColumnWidth: FixedColumnWidth(dayColumnWidth),
         columnWidths: {
-          0: FixedColumnWidth(dateColumnWidth!),
+          0: FixedColumnWidth(timeColumnWidth),
         },
         border: tableBorder,
         children: [
           _buildHeaderRow(context),
-          ...List.generate(7, (dayIndex) => _buildDataRow(context, dayIndex)),
+          ...List.generate(
+            FlyabilityConstants.hoursToShow,
+            (hourIndex) => _buildHourRow(context, hourIndex),
+          ),
         ],
       ),
       firstColumnTable: Table(
         columnWidths: {
-          0: FixedColumnWidth(dateColumnWidth!),
+          0: FixedColumnWidth(timeColumnWidth),
         },
         border: tableBorder,
         children: [
           _buildHeaderRowFirstColumnOnly(context),
-          ...List.generate(7, (dayIndex) => _buildDataRowFirstColumnOnly(context, dayIndex)),
+          ...List.generate(
+            FlyabilityConstants.hoursToShow,
+            _buildHourRowFirstColumnOnly,
+          ),
         ],
       ),
     );
   }
 
+  /// The header row: the hour label, then one day per column.
   TableRow _buildHeaderRow(BuildContext context) {
     return TableRow(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
       ),
       children: [
-        _buildHeaderCell('Date', isFirst: true),
-        ...List.generate(
-          FlyabilityConstants.hoursToShow,
-          (hour) => _buildHeaderCell('${hour + FlyabilityConstants.startHour}h'),
-        ),
+        _buildHeaderCell('Time', isFirst: true),
+        ...List.generate(7, (dayIndex) => _buildDayHeaderCell(context, dayIndex)),
       ],
     );
   }
@@ -104,37 +115,11 @@ class SiteForecastTable extends StatelessWidget {
     );
   }
 
-  TableRow _buildDataRow(BuildContext context, int dayIndex) {
-    final siteWindData = windDataByDay[dayIndex];
-
-    return TableRow(
-      children: [
-        // Date cell
-        _buildDateCell(context, dayIndex),
-        // Hour cells (7am-7pm)
-        ...List.generate(FlyabilityConstants.hoursToShow, (hourIndex) {
-          if (siteWindData == null || hourIndex >= siteWindData.length || siteWindData[hourIndex] == null) {
-            return _buildEmptyCell();
-          }
-
-          final windData = siteWindData[hourIndex]!;
-          return FlyabilityCellWidget(
-            windData: windData,
-            site: site,
-            maxWindSpeed: maxWindSpeed,
-            cautionWindSpeed: cautionWindSpeed,
-          );
-        }),
-      ],
-    );
-  }
-
-  /// The date cell, tappable when [onDayTap] is set.
+  /// The date header for one day column, tappable when [onDayTap] is set.
   ///
-  /// Built once for both tables. The fixed-column overlay is what the finger
-  /// actually lands on, so a date that is only tappable in the full table is a
-  /// date that is not tappable at all.
-  Widget _buildDateCell(BuildContext context, int dayIndex) {
+  /// The fixed-column overlay only carries the hour labels now, so this cell
+  /// is the single copy the finger can reach.
+  Widget _buildDayHeaderCell(BuildContext context, int dayIndex) {
     final date = DateTime.now().add(Duration(days: dayIndex));
     final isSelected = selectedDayIndex == dayIndex;
 
@@ -142,21 +127,72 @@ class SiteForecastTable extends StatelessWidget {
       onTap: onDayTap == null ? null : () => onDayTap!(dayIndex),
       child: Container(
         height: FlyabilityConstants.cellSize,
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.symmetric(horizontal: 4.0),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 2.0),
         decoration: isSelected
             ? BoxDecoration(
                 color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
               )
             : null,
-        child: Text(
-          _formatDate(date),
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-          ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              _weekdayLabel(date),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+              ),
+            ),
+            Text(
+              _dayNumber(date),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 9, color: Colors.grey),
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  /// One hour row: the hour label, then that hour's cell for every day.
+  TableRow _buildHourRow(BuildContext context, int hourIndex) {
+    return TableRow(
+      children: [
+        _buildHourLabelCell(hourIndex),
+        ...List.generate(7, (dayIndex) => _buildDataCell(dayIndex, hourIndex)),
+      ],
+    );
+  }
+
+  Widget _buildHourLabelCell(int hourIndex) {
+    return Container(
+      height: FlyabilityConstants.cellSize,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 4.0),
+      child: Text(
+        '${hourIndex + FlyabilityConstants.startHour}h',
+        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+      ),
+    );
+  }
+
+  Widget _buildDataCell(int dayIndex, int hourIndex) {
+    final siteWindData = windDataByDay[dayIndex];
+    if (siteWindData == null ||
+        hourIndex >= siteWindData.length ||
+        siteWindData[hourIndex] == null) {
+      return _buildEmptyCell();
+    }
+
+    return FlyabilityCellWidget(
+      windData: siteWindData[hourIndex]!,
+      site: site,
+      maxWindSpeed: maxWindSpeed,
+      cautionWindSpeed: cautionWindSpeed,
     );
   }
 
@@ -167,16 +203,16 @@ class SiteForecastTable extends StatelessWidget {
         color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
       ),
       children: [
-        _buildHeaderCell('Date', isFirst: true),
+        _buildHeaderCell('Time', isFirst: true),
       ],
     );
   }
 
-  /// Build data row with only the first column (for fixed column overlay)
-  TableRow _buildDataRowFirstColumnOnly(BuildContext context, int dayIndex) {
+  /// Build an hour row with only the first column (for fixed column overlay)
+  TableRow _buildHourRowFirstColumnOnly(int hourIndex) {
     return TableRow(
       children: [
-        _buildDateCell(context, dayIndex),
+        _buildHourLabelCell(hourIndex),
       ],
     );
   }
@@ -189,15 +225,17 @@ class SiteForecastTable extends StatelessWidget {
     );
   }
 
-  String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final checkDate = DateTime(date.year, date.month, date.day);
+  /// The weekday, such as "Sat", on the first header line.
+  ///
+  /// "Today" and "Tomorrow" were replaced by the date. The label is split over
+  /// two lines so a narrow column still reads as a date: the weekday on top
+  /// and the day number below it.
+  String _weekdayLabel(DateTime date) {
+    return DateFormat('EEE').format(date);
+  }
 
-    if (checkDate == today) return 'Today';
-    if (checkDate == today.add(const Duration(days: 1))) return 'Tomorrow';
-
-    // Format as "Mon 23" or "Tue 24"
-    return DateFormat('EEE d').format(date);
+  /// The day number, such as "6", on the second header line.
+  String _dayNumber(DateTime date) {
+    return DateFormat('d').format(date);
   }
 }
