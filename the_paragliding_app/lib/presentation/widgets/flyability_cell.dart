@@ -108,9 +108,10 @@ class FlyabilityCellWidget extends StatelessWidget {
     }
 
     // The rose is the size of the one in the site header (72), so the sectors
-    // read the same on hover as on the page. There is no card: the rose floats
-    // with its own shadow, like the header's. A background only framed it and
-    // swallowed the direction labels, which are painted outside the disc.
+    // read the same on hover as on the page. The plate keeps a soft shadow and
+    // a surface colour for contrast over the table, but no border: the painted
+    // ring around the rose already marks the disc, and a second circle a few
+    // pixels outside it read as a different widget from the header's.
     //
     // The tooltip's semantics cannot come from the rose, and an empty span
     // would announce a placeholder, so the sentence moves to a label. Screen
@@ -130,20 +131,26 @@ class FlyabilityCellWidget extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: Theme.of(context).colorScheme.surface,
-              border: Border.all(
-                color: Theme.of(context).colorScheme.outlineVariant,
-                width: 1,
-              ),
               boxShadow: [
+                // Contact shadow: a tight, near shadow that pins the disc to
+                // the table.
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.15),
-                  blurRadius: 10,
+                  color: Colors.black.withValues(alpha: 0.16),
+                  blurRadius: 3,
                   offset: const Offset(0, 2),
+                ),
+                // Key shadow: the wide downward throw. A 0.18 alpha at 14 px
+                // blur darkened the cells below the disc by about 10%, which
+                // read as nothing. This one is meant to be seen.
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.26),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
                 ),
               ],
             ),
             // The direction labels are painted outside the disc, so the plate
-            // is bigger than the rose: 8px of white keeps them off the table.
+            // is bigger than the rose: 8px of surface keeps them off the table.
             child: WindRoseWidget(
               launchableDirections: site.windDirections,
               size: 72,

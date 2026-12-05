@@ -969,6 +969,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
                 windDirection: _windData?.directionDegrees,
                 centerDotColor: _getCenterDotColor(windDirections),
                 centerDotTooltip: _getCenterDotTooltip(windDirections),
+                // Flat, like the page around it. The rose's disc is painted,
+                // so a drop shadow here only smudged the edge.
+                showShadow: false,
               )
             : null;
 
