@@ -16,8 +16,9 @@ import 'flyability_cell.dart';
 /// columns divide the available width, and only the hour label column is a
 /// fixed width, so the table fits without a sideways scroll.
 ///
-/// A date header is tappable when [onDayTap] is set. The site page uses that
-/// to open the model comparison for that day.
+/// A date header is tappable when [onDayTap] is set. A cell is tappable when
+/// [onCellTap] is set. The site page uses both to open the model forecast
+/// window for that day, with the cell's hour selected when one was tapped.
 ///
 /// Note: Attribution bar should be added by parent widget using ForecastAttributionBar
 class SiteForecastTable extends StatelessWidget {
@@ -29,8 +30,9 @@ class SiteForecastTable extends StatelessWidget {
   /// Called with the tapped day index (0-6). Null leaves the dates read-only.
   final ValueChanged<int>? onDayTap;
 
-  /// The day whose comparison is open, if any. Highlights that column.
-  final int? selectedDayIndex;
+  /// Called with the tapped day and hour index (0 is 07:00). Null leaves the
+  /// cells read-only.
+  final void Function(int dayIndex, int hourIndex)? onCellTap;
 
   const SiteForecastTable({
     super.key,
@@ -39,7 +41,7 @@ class SiteForecastTable extends StatelessWidget {
     required this.maxWindSpeed,
     required this.cautionWindSpeed,
     this.onDayTap,
-    this.selectedDayIndex,
+    this.onCellTap,
   });
 
   @override
@@ -104,7 +106,6 @@ class SiteForecastTable extends StatelessWidget {
   /// The date header for one day column, tappable when [onDayTap] is set.
   Widget _buildDayHeaderCell(BuildContext context, int dayIndex) {
     final date = DateTime.now().add(Duration(days: dayIndex));
-    final isSelected = selectedDayIndex == dayIndex;
 
     return InkWell(
       onTap: onDayTap == null ? null : () => onDayTap!(dayIndex),
@@ -112,11 +113,6 @@ class SiteForecastTable extends StatelessWidget {
         height: FlyabilityConstants.cellSize,
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 2.0),
-        decoration: isSelected
-            ? BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
-              )
-            : null,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -125,9 +121,9 @@ class SiteForecastTable extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 10,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                fontWeight: FontWeight.w500,
               ),
             ),
             Text(
@@ -171,11 +167,18 @@ class SiteForecastTable extends StatelessWidget {
       return _buildEmptyCell();
     }
 
-    return FlyabilityCellWidget(
+    final cell = FlyabilityCellWidget(
       windData: siteWindData[hourIndex]!,
       site: site,
       maxWindSpeed: maxWindSpeed,
       cautionWindSpeed: cautionWindSpeed,
+    );
+
+    if (onCellTap == null) return cell;
+
+    return InkWell(
+      onTap: () => onCellTap!(dayIndex, hourIndex),
+      child: cell,
     );
   }
 

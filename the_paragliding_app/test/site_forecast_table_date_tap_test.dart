@@ -2,21 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:the_paragliding_app/data/models/paragliding_site.dart';
+import 'package:the_paragliding_app/data/models/wind_data.dart';
+import 'package:the_paragliding_app/presentation/widgets/flyability_cell.dart';
 import 'package:the_paragliding_app/presentation/widgets/site_forecast_table.dart';
 
-/// The site page grows the model comparison from a date tap. The hour is the
-/// row label now, so each date is a single column header. The header is two
-/// lines - the weekday over the day number - so a narrow day column still
-/// reads as a date.
+/// The site page opens the model forecast window from a date header and from
+/// a cell. The hour is the row label now, so each date is a single column
+/// header. The header is two lines - the weekday over the day number - so a
+/// narrow day column still reads as a date.
 void main() {
   ParaglidingSite site() => const ParaglidingSite(
-        id: 1,
-        name: 'Mount Bakewell',
-        latitude: -34.0,
-        longitude: 150.0,
-        windDirections: ['W'],
-        siteType: 'launch',
-      );
+    id: 1,
+    name: 'Mount Bakewell',
+    latitude: -34.0,
+    longitude: 150.0,
+    windDirections: ['W'],
+    siteType: 'launch',
+  );
 
   DateTime day(int dayIndex) => DateTime.now().add(Duration(days: dayIndex));
 
@@ -26,17 +28,34 @@ void main() {
   /// The second header line for a day, such as "6".
   String dayNumber(int dayIndex) => DateFormat('d').format(day(dayIndex));
 
-  Widget harness({ValueChanged<int>? onDayTap, int? selectedDayIndex}) {
+  /// One day of hourly data with a value only at [hourIndex].
+  Map<int, List<WindData?>> oneCell(int hourIndex) {
+    final hourly = List<WindData?>.filled(13, null);
+    hourly[hourIndex] = WindData(
+      speedKmh: 12,
+      directionDegrees: 270,
+      gustsKmh: 18,
+      precipitationMm: 0,
+      timestamp: day(0),
+    );
+    return {0: hourly};
+  }
+
+  Widget harness({
+    ValueChanged<int>? onDayTap,
+    void Function(int dayIndex, int hourIndex)? onCellTap,
+    Map<int, List<WindData?>> windDataByDay = const {},
+  }) {
     return MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
           child: SiteForecastTable(
             site: site(),
-            windDataByDay: const {},
+            windDataByDay: windDataByDay,
             maxWindSpeed: 25,
             cautionWindSpeed: 15,
             onDayTap: onDayTap,
-            selectedDayIndex: selectedDayIndex,
+            onCellTap: onCellTap,
           ),
         ),
       ),
@@ -62,14 +81,20 @@ void main() {
     expect(taps, [0, 1]);
   });
 
-  testWidgets('the open day is highlighted', (tester) async {
-    await tester.pumpWidget(harness(selectedDayIndex: 0));
+  testWidgets('a cell tap reports its day and hour', (tester) async {
+    final taps = <(int, int)>[];
+    await tester.pumpWidget(
+      harness(
+        onCellTap: (dayIndex, hourIndex) => taps.add((dayIndex, hourIndex)),
+        windDataByDay: oneCell(5),
+      ),
+    );
 
-    final today = tester.widget<Text>(find.text(weekday(0)));
-    final tomorrow = tester.widget<Text>(find.text(weekday(1)));
+    // One filled cell, so the first flyability cell is 12:00 today.
+    await tester.tap(find.byType(FlyabilityCellWidget).first);
+    await tester.pump();
 
-    expect(today.style?.fontWeight, FontWeight.bold);
-    expect(tomorrow.style?.fontWeight, FontWeight.w500);
+    expect(taps, [(0, 5)]);
   });
 
   testWidgets('without a callback the dates are inert', (tester) async {
@@ -77,13 +102,22 @@ void main() {
 
     final inkWell = tester.widget<InkWell>(
       find
-          .ancestor(
-            of: find.text(weekday(0)),
-            matching: find.byType(InkWell),
-          )
+          .ancestor(of: find.text(weekday(0)), matching: find.byType(InkWell))
           .first,
     );
 
     expect(inkWell.onTap, isNull);
+  });
+
+  testWidgets('without a callback the filled cells are inert', (tester) async {
+    await tester.pumpWidget(harness(windDataByDay: oneCell(5)));
+
+    expect(
+      find.ancestor(
+        of: find.byType(FlyabilityCellWidget).first,
+        matching: find.byType(InkWell),
+      ),
+      findsNothing,
+    );
   });
 }

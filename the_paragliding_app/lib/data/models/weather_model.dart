@@ -1,7 +1,7 @@
 /// Weather forecast models available from Open-Meteo API
 /// Note: Ensemble models (like BOM) are not included as they don't provide standard aggregated fields
 enum WeatherModel {
-  bestMatch('best_match', 'Best Match', 'Auto', 'Automatic model selection for optimal accuracy'),
+  bestMatch('best_match', 'Best Match', 'Auto', 'Open-Meteo automatically selects the model it expects to be best for this location.'),
   gfsSeamless('gfs_seamless', 'NOAA GFS (USA)', 'GFS', 'Global, best for North America, 13km resolution, extends to 16 days'),
   iconSeamless('icon_seamless', 'DWD ICON (Germany)', 'ICON', 'Combines ICON-D2 (2km), ICON-EU (7km), and ICON Global, best for Europe'),
   ecmwfIfs025('ecmwf_ifs025', 'ECMWF IFS', 'ECMWF', 'Widely regarded as most accurate globally for medium-range forecasts (~25km)'),
@@ -36,6 +36,17 @@ enum WeatherModel {
       orElse: () => WeatherModel.bestMatch,
     );
   }
+
+  /// One order for every model list in the UI.
+  ///
+  /// The table columns and the selection chips must agree, or a model sits in
+  /// one place in the chips and another in the table.
+  static int byDisplayName(WeatherModel a, WeatherModel b) =>
+      a.displayName.compareTo(b.displayName);
+
+  /// The models in [byDisplayName] order.
+  static List<WeatherModel> get displayOrder =>
+      List<WeatherModel>.of(values)..sort(byDisplayName);
 
   /// Get models parameter for API URL (null for best match)
   String? get apiParameter {

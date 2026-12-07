@@ -22,6 +22,14 @@ class MultiModelForecastTable extends StatelessWidget {
   final double cautionWindSpeed;
   final WeatherModel? selectedModel; // Currently selected model to highlight
 
+  /// The hour whose cell is open, if any. The cell gets an outline so the
+  /// wind rose above the table and the table agree on one cell.
+  final int? selectedHourIndex;
+
+  /// Called with the tapped model and hour index (0 is 07:00). Null leaves
+  /// the cells inert.
+  final void Function(WeatherModel model, int hourIndex)? onCellTap;
+
   const MultiModelForecastTable({
     super.key,
     required this.site,
@@ -29,17 +37,17 @@ class MultiModelForecastTable extends StatelessWidget {
     required this.maxWindSpeed,
     required this.cautionWindSpeed,
     this.selectedModel,
+    this.selectedHourIndex,
+    this.onCellTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Get all models and sort them: selected model first, then alphabetically
-    final models = windDataByModel.keys.toList();
-    models.sort((a, b) {
-      if (a == selectedModel) return -1;
-      if (b == selectedModel) return 1;
-      return a.displayName.compareTo(b.displayName);
-    });
+    // Columns keep one order: alphabetically by display name. Moving the
+    // selected model first made a cell tap rearrange the table under the
+    // finger, so the column the pilot just tapped jumped to the start.
+    final models = windDataByModel.keys.toList()
+      ..sort(WeatherModel.byDisplayName);
 
     final tableBorder = TableBorder.all(
       color: Theme.of(context).dividerColor,
@@ -171,6 +179,7 @@ class MultiModelForecastTable extends StatelessWidget {
   Widget _buildModelDataCell(BuildContext context, WeatherModel model, int hourIndex) {
     final modelWindData = windDataByModel[model];
     final isSelected = model == selectedModel;
+    final isSelectedCell = isSelected && hourIndex == selectedHourIndex;
 
     Widget cell;
     if (modelWindData == null ||
@@ -186,10 +195,27 @@ class MultiModelForecastTable extends StatelessWidget {
       );
     }
 
+    if (onCellTap != null) {
+      cell = InkWell(
+        onTap: () => onCellTap!(model, hourIndex),
+        child: cell,
+      );
+    }
+
     if (!isSelected) return cell;
 
     return Container(
       color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.1),
+      // The outline is painted over the cell, so it adds no size to the fixed
+      // row height.
+      foregroundDecoration: isSelectedCell
+          ? BoxDecoration(
+              border: Border.all(
+                color: Theme.of(context).colorScheme.primary,
+                width: 2,
+              ),
+            )
+          : null,
       child: cell,
     );
   }

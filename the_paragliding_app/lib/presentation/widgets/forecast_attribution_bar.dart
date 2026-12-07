@@ -71,9 +71,12 @@ class ForecastAttributionBar extends StatelessWidget {
                   ),
                   child: Text(
                     attributionText,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: Colors.white60,
+                      // White text vanished on the light background. Use the
+                      // theme's secondary text colour, which works in both
+                      // the light and the dark theme.
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w500,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -98,7 +101,9 @@ class ForecastAttributionBar extends StatelessWidget {
                   icon: Icon(
                     Icons.refresh,
                     size: 16,
-                    color: isStale ? Colors.orange : Colors.white60,
+                    color: isStale
+                        ? Colors.orange
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   label: Text(
                     'Updated $ageText',
@@ -106,7 +111,10 @@ class ForecastAttributionBar extends StatelessWidget {
                       fontSize: 11,
                       color: isStale
                           ? Colors.orange.withValues(alpha: 0.8)
-                          : Colors.white.withValues(alpha: 0.5),
+                          : Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant
+                                .withValues(alpha: 0.8),
                       fontStyle: FontStyle.italic,
                     ),
                   ),
@@ -124,7 +132,9 @@ class ForecastAttributionBar extends StatelessWidget {
                   constraints: const BoxConstraints(),
                   onPressed: onRefresh,
                   tooltip: 'Refresh forecast',
-                  color: isStale ? Colors.orange : Colors.white60,
+                  color: isStale
+                      ? Colors.orange
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                 )
               // Fallback: just age text if no refresh callback
               else if (ageText.isNotEmpty)
@@ -134,7 +144,10 @@ class ForecastAttributionBar extends StatelessWidget {
                     fontSize: 11,
                     color: isStale
                         ? Colors.orange.withValues(alpha: 0.8)
-                        : Colors.white.withValues(alpha: 0.5),
+                        : Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant
+                              .withValues(alpha: 0.8),
                     fontStyle: FontStyle.italic,
                   ),
                 ),
