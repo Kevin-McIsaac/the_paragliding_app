@@ -99,6 +99,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
   /// The inner Forecast view: 0 is Week, 1-7 are the next seven days.
   int _forecastDayIndex = 0;
 
+  /// Set once the pilot taps a Week or day chip. A reload must not override it.
+  bool _didPickForecastView = false;
+
   /// The wind the header rose shows, derived from the selection.
   WindData? get _headerWind {
     final forecast = _modelForecasts?[_selection.model];
@@ -292,6 +295,11 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
     _forecastDayIndex = initialDay == null
         ? 0
         : 1 + initialDay.clamp(0, _forecastDayCount - 1);
+    LoggingService.action('SiteDetails', 'open', {
+      'site_name': widget.paraglidingSite?.name ?? widget.site?.name ?? 'Unknown Site',
+      'initial_day_index': initialDay,
+      'forecast_day_index': _forecastDayIndex,
+    });
     // Weather, plus one tab per contributing guide.
     _tabController = TabController(
       length: _tabCount,
@@ -1777,6 +1785,21 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
         _isLoadingModels = false;
       });
 
+      // The first navigation from the Forecast table must land on its day.
+      // If the inner view was still at Week, apply the initial day now that
+      // the data is ready. A pilot's own tap always wins.
+      final initialDay = widget.initialDayIndex;
+      if (initialDay != null &&
+          !_didPickForecastView &&
+          _forecastDayIndex == 0) {
+        setState(() {
+          _forecastDayIndex = 1 + initialDay.clamp(0, _forecastDayCount - 1);
+        });
+        LoggingService.info(
+          'SiteDetails: applied the initial day after the models loaded',
+        );
+      }
+
       LoggingService.structured('SITE_MODEL_FORECASTS_LOADED', {
         'site_name': site.name,
         'models': forecasts.length,
@@ -1831,6 +1854,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
   /// Switch the inner Forecast view. 0 is Week, 1-7 are days.
   void _selectForecastDay(int index, {int? hourIndex}) {
     if (_isLanding || index < 0 || index > _forecastDayCount) return;
+    _didPickForecastView = true;
 
     if (index == 0) {
       // The Week view is the Best Match summary, so its model is Auto.
