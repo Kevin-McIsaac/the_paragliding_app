@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../data/models/paragliding_site.dart';
 import '../../data/models/wind_data.dart';
 import '../../data/models/wind_forecast.dart';
@@ -88,7 +89,7 @@ class _ModelForecastScreenState extends State<ModelForecastScreen> {
   /// Guards against an older fetch landing after a newer one.
   int _requestId = 0;
 
-  static const double _roseSize = 96.0;
+  static const double _roseSize = 72.0;
 
   @override
   void initState() {
@@ -263,27 +264,21 @@ class _ModelForecastScreenState extends State<ModelForecastScreen> {
       final label = '${hour.toString().padLeft(2, '0')}:00';
       return '$label · ${_selectedModel!.abbrev}';
     }
-    return 'Now · current forecast';
+    return 'Now';
   }
 
-  Future<void> _onCellTap(WeatherModel model, int hourIndex) async {
-    final wasSelected =
-        _selectedModel == model && _selectedHourIndex == hourIndex;
+  void _onCellTap(WeatherModel model, int hourIndex) {
+    // A selected cell stays selected. The pilot uses it to read the reading,
+    // and a second tap that cleared it would undo the view they wanted.
     setState(() {
-      if (wasSelected) {
-        _selectedModel = null;
-        _selectedHourIndex = null;
-      } else {
-        _selectedModel = model;
-        _selectedHourIndex = hourIndex;
-      }
+      _selectedModel = model;
+      _selectedHourIndex = hourIndex;
     });
 
     LoggingService.action('ModelForecast', 'cell_tap', {
       'site_name': widget.site.name,
       'model': model.apiValue,
       'hour_index': hourIndex,
-      'cleared': wasSelected,
     });
   }
 
@@ -324,7 +319,7 @@ class _ModelForecastScreenState extends State<ModelForecastScreen> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             Text(
-              DateFormat('EEEE, d MMM').format(_date),
+              '${DateFormat('EEEE, d MMM').format(_date)} · $_subheading',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
@@ -335,13 +330,6 @@ class _ModelForecastScreenState extends State<ModelForecastScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: [
-            Text(
-              _subheading,
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
             _buildConditions(context),
             const SizedBox(height: 12),
             Text(
@@ -362,6 +350,10 @@ class _ModelForecastScreenState extends State<ModelForecastScreen> {
 
   /// The rose and the description beside it, taken from the open cell or from
   /// the current forecast when no cell is open.
+  ///
+  /// The layout matches the site page header: the rose at the site header's
+  /// own size, the condition sentence, then the launch facts. The window is a
+  /// forecast view of the same site, so it should read like that header.
   Widget _buildConditions(BuildContext context) {
     final wind = _hasCellSelected ? _selectedWindData : _currentWind;
     final level = wind == null
@@ -373,6 +365,8 @@ class _ModelForecastScreenState extends State<ModelForecastScreen> {
             cautionSpeed: widget.cautionWindSpeed,
           );
     final description = _describe(wind, level);
+    final altitude = widget.site.altitude;
+    final directions = widget.site.windDirections;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -385,24 +379,45 @@ class _ModelForecastScreenState extends State<ModelForecastScreen> {
           centerDotColor: level == null
               ? null
               : FlyabilityHelper.getColorForLevel(level),
+          showShadow: false,
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (wind != null && level != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    FlyabilityHelper.getLabelForLevel(level),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: FlyabilityHelper.getColorForLevel(level),
+              Text(
+                description,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  Text(
+                    '${_formatSiteType(widget.site.siteType)}:',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                ),
-              Text(description, style: Theme.of(context).textTheme.bodyMedium),
+                  if (altitude != null)
+                    _iconFact(
+                      Icons.terrain,
+                      '$altitude m AMSL',
+                      tooltip: 'Altitude above mean sea level',
+                    ),
+                  if (directions.isNotEmpty)
+                    _iconFact(Icons.air, directions.join(', '), bold: true),
+                  InkWell(
+                    onTap: _launchMap,
+                    child: const Icon(Icons.map, size: 16, color: Colors.blue),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -410,7 +425,63 @@ class _ModelForecastScreenState extends State<ModelForecastScreen> {
     );
   }
 
+  /// An icon and the value it stands for, as one unbreakable unit.
+  Widget _iconFact(
+    IconData icon,
+    String value, {
+    bool bold = false,
+    String? tooltip,
+  }) {
+    final fact = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: Colors.grey),
+        const SizedBox(width: 4),
+        Text(
+          value,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            fontWeight: bold ? FontWeight.w500 : null,
+          ),
+        ),
+      ],
+    );
+
+    return tooltip == null ? fact : Tooltip(message: tooltip, child: fact);
+  }
+
+  String _formatSiteType(String siteType) {
+    switch (siteType.toLowerCase()) {
+      case 'launch':
+        return 'Launch';
+      case 'landing':
+        return 'Landing';
+      case 'both':
+        return 'Launch & Landing';
+      default:
+        return siteType;
+    }
+  }
+
+  Future<void> _launchMap() async {
+    final uri = Uri.parse(
+      'https://maps.google.com/?q=${widget.site.latitude},${widget.site.longitude}',
+    );
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      LoggingService.action('ModelForecast', 'launch_map', {
+        'site_name': widget.site.name,
+        'latitude': widget.site.latitude,
+        'longitude': widget.site.longitude,
+      });
+    } catch (e) {
+      LoggingService.error('ModelForecast: Could not launch map', e);
+    }
+  }
+
   /// What the rose is showing, in words.
+  ///
+  /// Same sentence as the site page header. The model is already named in the
+  /// AppBar sub-header, so prefixing it here would only repeat it.
   String _describe(WindData? wind, FlyabilityLevel? level) {
     if (wind == null || level == null) {
       return _hasCellSelected
@@ -418,14 +489,12 @@ class _ModelForecastScreenState extends State<ModelForecastScreen> {
           : 'Tap a cell to see its conditions.';
     }
 
-    final sentence = FlyabilityHelper.getTooltipForLevel(
+    return FlyabilityHelper.getTooltipForLevel(
       level: level,
       windData: wind,
       siteDirections: widget.site.windDirections,
       maxSpeed: widget.maxWindSpeed,
     );
-    final model = _selectedModel;
-    return model == null ? sentence : '${model.abbrev}: $sentence';
   }
 
   /// The model chips. One stays selected, so the comparison is never empty.

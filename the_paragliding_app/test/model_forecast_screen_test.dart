@@ -86,8 +86,10 @@ void main() {
     await pumpWindow(tester);
 
     expect(find.text(site.name), findsOneWidget);
-    expect(find.text(DateFormat('EEEE, d MMM').format(day)), findsOneWidget);
-    expect(find.text('Now · current forecast'), findsOneWidget);
+    expect(
+      find.text('${DateFormat('EEEE, d MMM').format(day)} · Now'),
+      findsOneWidget,
+    );
     expect(find.textContaining('good conditions'), findsOneWidget);
     // Two models over thirteen hours.
     expect(find.byType(FlyabilityCellWidget), findsNWidgets(26));
@@ -102,16 +104,14 @@ void main() {
     await tester.tap(find.text('23-28'));
     await tester.pump();
 
-    expect(find.text('12:00 · GFS'), findsOneWidget);
-    expect(find.textContaining('GFS:'), findsOneWidget);
-    expect(find.text('Now · current forecast'), findsNothing);
+    expect(find.textContaining('12:00 · GFS'), findsOneWidget);
+    expect(find.textContaining('km/h'), findsOneWidget);
+    expect(find.textContaining('· Now'), findsNothing);
   });
 
   testWidgets('a mouse hover then click still selects the cell', (tester) async {
     await pumpWindow(tester);
 
-    // A desktop mouse hovers a cell before it clicks it, and the hover opens
-    // the flyability tooltip. The click must still reach the cell.
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
@@ -121,23 +121,22 @@ void main() {
     await tester.tap(find.text('23-28'));
     await tester.pump();
 
-    expect(find.text('12:00 · GFS'), findsOneWidget);
+    expect(find.textContaining('12:00 · GFS'), findsOneWidget);
   });
 
-  testWidgets('a second tap on the same cell returns to the current forecast', (
-    tester,
-  ) async {
+  testWidgets('a second tap keeps the same cell selected', (tester) async {
     await pumpWindow(tester);
 
     await tester.tap(find.text('23-28'));
     await tester.pump();
-    expect(find.text('12:00 · GFS'), findsOneWidget);
+    expect(find.textContaining('12:00 · GFS'), findsOneWidget);
 
     // The selected column moves first, so tap the same text, not the index.
     await tester.tap(find.text('23-28'));
     await tester.pump();
 
-    expect(find.text('Now · current forecast'), findsOneWidget);
+    expect(find.textContaining('12:00 · GFS'), findsOneWidget);
+    expect(find.textContaining('· Now'), findsNothing);
   });
 
   testWidgets('an opening hour from the site page selects that cell', (
@@ -146,8 +145,8 @@ void main() {
     await pumpWindow(tester, initialHourIndex: 5);
 
     // Best Match is first alphabetically, so it carries the initial hour.
-    expect(find.text('12:00 · Auto'), findsOneWidget);
-    expect(find.textContaining('Auto:'), findsOneWidget);
+    expect(find.textContaining('12:00 · Auto'), findsOneWidget);
+    expect(find.textContaining('km/h'), findsOneWidget);
   });
 
   testWidgets('a chip removes its model column', (tester) async {
