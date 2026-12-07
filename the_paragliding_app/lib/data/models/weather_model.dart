@@ -27,7 +27,12 @@ enum WeatherModel {
   String get dropdownText => '$displayName - $description';
 
   /// Get attribution text for display (e.g., "Open-Meteo (Best Match)")
-  String get attributionText => 'Forecast: Open-Meteo ($displayName)';
+  ///
+  /// Auto is the provider's own choice, so the attribution names it as well
+  /// as the Best Match label.
+  String get attributionText => this == WeatherModel.bestMatch
+      ? 'Forecast: Open-Meteo Auto (Best Match)'
+      : 'Forecast: Open-Meteo ($displayName)';
 
   /// Parse from API value string (e.g., "gfs_seamless" -> WeatherModel.gfsSeamless)
   static WeatherModel fromApiValue(String apiValue) {

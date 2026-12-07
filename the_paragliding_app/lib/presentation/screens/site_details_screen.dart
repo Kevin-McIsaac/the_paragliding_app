@@ -1732,7 +1732,10 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
       if (!mounted) return;
       setState(() {
         _selectedModels = models;
-        if (!models.contains(_selection.model)) {
+        // A day tab needs a model that is one of its columns. The Forecast
+        // tab is different: its table is always Best Match, so it stays Auto.
+        final activeIndex = _tabController?.index ?? 0;
+        if (activeIndex != 0 && !models.contains(_selection.model)) {
           _selection = _selection.copyWith(model: _firstSelectedModel(models));
         }
       });
@@ -1824,7 +1827,20 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
     if (_tabController?.indexIsChanging ?? false) return;
     if (!mounted) return;
 
-    final dayIndex = (_tabController?.index ?? 0) - 1;
+    final index = _tabController?.index ?? 0;
+    if (index == 0) {
+      // The Forecast summary is the Best Match forecast, so its model is Auto.
+      if (_selection.model != WeatherModel.bestMatch) {
+        setState(
+          () => _selection = _selection.copyWith(
+            model: WeatherModel.bestMatch,
+          ),
+        );
+      }
+      return;
+    }
+
+    final dayIndex = index - 1;
     if (dayIndex < 0 || dayIndex >= _dayTabCount) return;
 
     final today = DateTime.now();
@@ -1833,8 +1849,13 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
       today.month,
       today.day,
     ).add(Duration(days: dayIndex));
-    if (!DateUtils.isSameDay(date, _selection.date)) {
-      setState(() => _selection = _selection.copyWith(date: date));
+    final model = _selectedModels.contains(_selection.model)
+        ? _selection.model
+        : _firstSelectedModel(_selectedModels);
+
+    if (!DateUtils.isSameDay(date, _selection.date) ||
+        model != _selection.model) {
+      setState(() => _selection = _selection.copyWith(date: date, model: model));
     }
   }
 
@@ -1956,13 +1977,14 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _build7DayForecastTable(windDirections),
+              const SizedBox(height: 8),
               ForecastAttributionBar(
                 forecast: _windForecast,
                 onRefresh: () {
                   _loadWindForecast();
                 },
               ),
-              _build7DayForecastTable(windDirections),
               // ParaglidingEarth's prose weather description used to repeat
               // here. It belongs to a guide, so it lives in that guide's tab
               // now that the tabs say which guide they are.

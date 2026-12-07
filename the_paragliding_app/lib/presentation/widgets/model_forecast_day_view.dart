@@ -81,10 +81,10 @@ class ModelForecastDayView extends StatelessWidget {
     final data = _buildData();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      // Same inset as the Forecast summary table, so both tables start at the
+      // same place under the tab bar.
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
       children: [
-        _buildModelSelector(context),
-        const SizedBox(height: 8),
         if (data.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 24.0),
@@ -104,6 +104,8 @@ class ModelForecastDayView extends StatelessWidget {
             selectedHourIndex: selectedHourIndex,
             onCellTap: onCellTap,
           ),
+        const SizedBox(height: 8),
+        _buildModelSelector(context),
       ],
     );
   }
