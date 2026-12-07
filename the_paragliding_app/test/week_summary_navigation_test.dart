@@ -4,14 +4,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:the_paragliding_app/data/models/guide.dart';
 import 'package:the_paragliding_app/data/models/paragliding_site.dart';
 import 'package:the_paragliding_app/data/models/wind_data.dart';
-import 'package:the_paragliding_app/presentation/screens/model_forecast_screen.dart';
 import 'package:the_paragliding_app/presentation/screens/site_details_screen.dart';
 import 'package:the_paragliding_app/presentation/widgets/week_summary_table.dart';
 import 'package:the_paragliding_app/services/pge_sites_database_service.dart';
 import 'package:the_paragliding_app/utils/flyability_constants.dart';
 
-/// A site name still opens the site page. A summary cell opens the model
-/// forecast window for that site and day, because the window names both.
+/// A site name opens the site page. A summary cell opens the same page on
+/// that day's model tab.
 void main() {
   const site = ParaglidingSite(
     id: 9247,
@@ -73,7 +72,7 @@ void main() {
     expect(find.byType(SiteDetailsScreen), findsOneWidget);
   });
 
-  testWidgets('a summary cell opens the model window for that day', (
+  testWidgets('a summary cell opens the site page on that day', (
     tester,
   ) async {
     await pumpSummary(tester);
@@ -85,11 +84,10 @@ void main() {
     await tester.tap(cell);
     await settleRoute(tester);
 
-    final window = tester.widget<ModelForecastScreen>(
-      find.byType(ModelForecastScreen),
+    final page = tester.widget<SiteDetailsScreen>(
+      find.byType(SiteDetailsScreen),
     );
-    expect(window.site.name, site.name);
-    expect(window.initialHourIndex, isNull);
-    expect(DateUtils.isSameDay(window.date, DateTime.now()), isTrue);
+    expect(page.paraglidingSite?.name, site.name);
+    expect(page.initialDayIndex, 0);
   });
 }

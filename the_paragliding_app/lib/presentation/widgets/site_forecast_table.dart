@@ -34,6 +34,10 @@ class SiteForecastTable extends StatelessWidget {
   /// cells read-only.
   final void Function(int dayIndex, int hourIndex)? onCellTap;
 
+  /// A cell to outline, such as the current hour on today's column.
+  final int? selectedDayIndex;
+  final int? selectedHourIndex;
+
   const SiteForecastTable({
     super.key,
     required this.site,
@@ -42,6 +46,8 @@ class SiteForecastTable extends StatelessWidget {
     required this.cautionWindSpeed,
     this.onDayTap,
     this.onCellTap,
+    this.selectedDayIndex,
+    this.selectedHourIndex,
   });
 
   @override
@@ -68,7 +74,10 @@ class SiteForecastTable extends StatelessWidget {
           border: tableBorder,
           children: [
             _buildHeaderRow(context),
-            ...List.generate(FlyabilityConstants.hoursToShow, _buildHourRow),
+            ...List.generate(
+              FlyabilityConstants.hoursToShow,
+              (hourIndex) => _buildHourRow(context, hourIndex),
+            ),
           ],
         ),
       ),
@@ -138,11 +147,14 @@ class SiteForecastTable extends StatelessWidget {
   }
 
   /// One hour row: the hour label, then that hour's cell for every day.
-  TableRow _buildHourRow(int hourIndex) {
+  TableRow _buildHourRow(BuildContext context, int hourIndex) {
     return TableRow(
       children: [
         _buildHourLabelCell(hourIndex),
-        ...List.generate(7, (dayIndex) => _buildDataCell(dayIndex, hourIndex)),
+        ...List.generate(
+          7,
+          (dayIndex) => _buildDataCell(context, dayIndex, hourIndex),
+        ),
       ],
     );
   }
@@ -159,7 +171,11 @@ class SiteForecastTable extends StatelessWidget {
     );
   }
 
-  Widget _buildDataCell(int dayIndex, int hourIndex) {
+  Widget _buildDataCell(
+    BuildContext context,
+    int dayIndex,
+    int hourIndex,
+  ) {
     final siteWindData = windDataByDay[dayIndex];
     if (siteWindData == null ||
         hourIndex >= siteWindData.length ||
@@ -174,11 +190,27 @@ class SiteForecastTable extends StatelessWidget {
       cautionWindSpeed: cautionWindSpeed,
     );
 
-    if (onCellTap == null) return cell;
+    Widget result = cell;
+    if (onCellTap != null) {
+      result = InkWell(
+        onTap: () => onCellTap!(dayIndex, hourIndex),
+        child: cell,
+      );
+    }
 
-    return InkWell(
-      onTap: () => onCellTap!(dayIndex, hourIndex),
-      child: cell,
+    final isSelected =
+        dayIndex == selectedDayIndex && hourIndex == selectedHourIndex;
+    if (!isSelected) return result;
+
+    // The outline is painted over the cell, so the row height does not change.
+    return Container(
+      foregroundDecoration: BoxDecoration(
+        border: Border.all(
+          color: Theme.of(context).colorScheme.primary,
+          width: 2,
+        ),
+      ),
+      child: result,
     );
   }
 
