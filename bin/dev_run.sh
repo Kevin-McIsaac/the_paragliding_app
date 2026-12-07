@@ -220,6 +220,17 @@ if $is_desktop && [[ "${DEV_RUN_IMPELLER:-0}" != "1" ]]; then
   $user_impeller || impeller_args+=(--no-enable-impeller)
 fi
 
+# Native Wayland in this Crostini session does not resize the OpenGL surface
+# with the window. The window then shows an old frame, and mouse clicks look
+# ignored even though the app receives them. Xwayland keeps the window and the
+# surface in sync. Set GDK_BACKEND=wayland to opt back out.
+if $is_desktop && [[ -z "${GDK_BACKEND:-}" ]]; then
+  export GDK_BACKEND=x11
+  # Agent shells do not inherit DISPLAY. The session's Xwayland socket is :0.
+  export DISPLAY="${DISPLAY:-:0}"
+  echo "Using Xwayland (GDK_BACKEND=x11, DISPLAY=$DISPLAY). Set GDK_BACKEND=wayland to opt out."
+fi
+
 cd "$APP_DIR"
 
 # API keys come from env.json (gitignored). Without it the app still runs, but
