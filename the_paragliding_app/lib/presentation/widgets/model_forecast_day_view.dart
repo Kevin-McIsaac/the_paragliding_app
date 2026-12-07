@@ -120,31 +120,31 @@ class ModelForecastDayView extends StatelessWidget {
           final isLastSelected = isSelected && selectedModels.length == 1;
 
           return Padding(
-            padding: const EdgeInsets.only(right: 6.0),
+            padding: const EdgeInsets.only(right: 3.0),
             child: Tooltip(
               message: isLastSelected
                   ? 'At least one model must be selected'
                   : '${model.displayName}\n${model.description}',
               child: InkWell(
                 onTap: isLastSelected ? null : () => onToggleModel(model),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  height: 28,
+                  height: 18,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+                    horizontal: 6,
+                    vertical: 1,
                   ),
                   decoration: BoxDecoration(
                     color: isSelected
                         ? Theme.of(context).colorScheme.primaryContainer
                         : Theme.of(context).colorScheme.surfaceContainerHighest
                               .withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: isSelected
                           ? Theme.of(context).colorScheme.primary
                           : Colors.transparent,
-                      width: 1.5,
+                      width: 1,
                     ),
                   ),
                   child: Row(
@@ -152,10 +152,10 @@ class ModelForecastDayView extends StatelessWidget {
                     children: [
                       if (isSelected)
                         Padding(
-                          padding: const EdgeInsets.only(right: 4.0),
+                          padding: const EdgeInsets.only(right: 2.0),
                           child: Icon(
                             Icons.check,
-                            size: 14,
+                            size: 10,
                             color: Theme.of(
                               context,
                             ).colorScheme.onPrimaryContainer,
@@ -164,7 +164,7 @@ class ModelForecastDayView extends StatelessWidget {
                       Text(
                         model.abbrev,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 9,
                           fontWeight: isSelected
                               ? FontWeight.w600
                               : FontWeight.w500,
