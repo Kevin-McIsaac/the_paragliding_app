@@ -2082,6 +2082,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
       padding: const EdgeInsets.only(right: 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
             onTap: onTap,
@@ -2111,9 +2112,11 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
           ),
           const SizedBox(height: 2),
           Container(
-            height: 2,
-            width: 26,
-            color: selected ? Colors.black : Colors.transparent,
+            height: 3,
+            width: double.infinity,
+            color: selected
+                ? Theme.of(context).colorScheme.primary
+                : Colors.transparent,
           ),
         ],
       ),
