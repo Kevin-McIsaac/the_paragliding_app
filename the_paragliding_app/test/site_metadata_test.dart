@@ -479,6 +479,27 @@ void main() {
       }
     }
 
+    /// Open the Site Guides view. The guide tabs are no longer top-level.
+    Future<void> openSiteGuides(WidgetTester tester) async {
+      final nav = find.text('Site Guides');
+      if (nav.evaluate().isEmpty) return;
+      await tester.tap(nav);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    /// Open [label]'s guide. A single guide has no row, so its body is used.
+    Future<void> openGuide(WidgetTester tester, String label) async {
+      await openSiteGuides(tester);
+      final tab = find.widgetWithText(Tab, label);
+      if (tab.evaluate().isEmpty) return;
+      await tester.tap(tab);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
     for (final ref in const [
       'pge:10004',
       'dhv:1009-neuwied-rodenbach-startplatz',
@@ -528,10 +549,7 @@ void main() {
           // catalogue nobody wrote for the test. Every merged launch in the
           // baseline is keyed under PGE and named by its national guide.
           await pumpSite(tester, sites[ref]!);
-          await tester.tap(find.widgetWithText(Tab, label));
-          for (var i = 0; i < 6; i++) {
-            await tester.pump(const Duration(milliseconds: 200));
-          }
+          await openGuide(tester, label);
 
           expect(
             find.textContaining('as $fullName records this'),
@@ -543,30 +561,30 @@ void main() {
       testWidgets('$ref names every guide behind it', (tester) async {
         final expected = baseline[ref] as Map<String, dynamic>;
         await pumpSite(tester, sites[ref]!);
+        await openSiteGuides(tester);
 
-        for (final source in expected['sources'] as List) {
-          final label = switch ((source as Map)['provider'] as String) {
-            'pge' => 'PGE',
-            'ansg' => 'ANSG',
-            'dhv' => 'DHV',
-            final other => other,
-          };
-          expect(find.widgetWithText(Tab, label), findsOneWidget,
-              reason: 'a guide that contributed this launch needs a tab');
+        final sources = expected['sources'] as List;
+        if (sources.length > 1) {
+          for (final source in sources) {
+            final label = switch ((source as Map)['provider'] as String) {
+              'pge' => 'PGE',
+              'ansg' => 'ANSG',
+              'dhv' => 'DHV',
+              final other => other,
+            };
+            expect(find.widgetWithText(Tab, label), findsOneWidget,
+                reason: 'a guide that contributed this launch needs a tab');
+          }
+        } else {
+          // One guide has no tab row. Its body is shown directly.
+          expect(find.byType(Tab), findsNothing);
         }
       });
     }
 
     testWidgets('a guide tab shows the catalogue figures', (tester) async {
       await pumpSite(tester, sites['pge:10043']!);
-
-      await tester.tap(find.widgetWithText(Tab, 'DHV'));
-      // Six frames, not one: the tab transition animates, and a single 400ms
-      // pump left the body unbuilt and the assertions looking like a missing
-      // altitude rather than a tab that had not finished sliding.
-      for (var i = 0; i < 6; i++) {
-        await tester.pump(const Duration(milliseconds: 200));
-      }
+      await openGuide(tester, 'DHV');
 
       expect(find.text('Stauf Startplatz Südost'), findsWidgets);
       expect(find.text('260 m'), findsOneWidget);
@@ -581,10 +599,7 @@ void main() {
       String label,
     ) async {
       await pumpSite(tester, site);
-      await tester.tap(find.widgetWithText(Tab, label));
-      for (var i = 0; i < 6; i++) {
-        await tester.pump(const Duration(milliseconds: 200));
-      }
+      await openGuide(tester, label);
 
       // The line sits directly under the guide's full name in the tab body.
       final texts = tester

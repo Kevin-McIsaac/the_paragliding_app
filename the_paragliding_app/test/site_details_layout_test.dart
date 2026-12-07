@@ -68,8 +68,8 @@ void main() {
     // with its last widget parked out of reach. On a page this is what
     // Expanded means - the assertion exists because the sheet version had a
     // 450px box here and satisfied neither half.
-    final tabs = tester.getRect(find.byType(TabBarView));
-    expect(tabs.bottom, closeTo(923, 1));
+    final nav = tester.getRect(find.byType(NavigationBar));
+    expect(nav.bottom, closeTo(923, 1));
   });
 
   testWidgets('the header stays put while a tab scrolls', (tester) async {
@@ -78,9 +78,18 @@ void main() {
     // The wind rose and the flyability row answer "is it on right now?".
     // Scrolling a guide must not take them off screen - the complaint that
     // sent the collapsing-header version back.
+    // The Forecast tab has no data in a test binding, so scroll a guide.
+    await tester.tap(find.text('Site Guides'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
     final rowBefore = tester.getRect(find.text('Launch:'));
 
-    await tester.drag(find.byType(TabBarView), const Offset(0, -300));
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, -300),
+    );
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
@@ -92,9 +101,14 @@ void main() {
     await pumpPage(tester);
 
     // The constant cannot come back: a SizedBox(height: 450) between the page
-    // and the TabBarView is the whole original bug, in one widget.
+    // and the tab body is the whole original bug, in one widget.
+    await tester.tap(find.text('Site Guides'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
     final boxed = find.ancestor(
-      of: find.byType(TabBarView),
+      of: find.byType(SingleChildScrollView).first,
       matching: find.byWidgetPredicate(
           (w) => w is SizedBox && w.height != null && w.height! > 0),
     );
@@ -137,6 +151,13 @@ void main() {
     await pumpPage(tester);
 
     expect(find.text('Forecast'), findsOneWidget);
+
+    // The guides live inside the Site Guides view now, not in the top row.
+    await tester.tap(find.text('Site Guides'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
     expect(find.text('PGE'), findsOneWidget);
     expect(find.text('ANSG'), findsOneWidget);
   });
@@ -212,12 +233,13 @@ void main() {
           reason: 'a rose with no directions reads as "unflyable"');
     });
 
-    testWidgets('keeps the guide tab it is described by', (tester) async {
+    testWidgets('shows the guide it is described by', (tester) async {
       // The rest of the page is a site like any other: the guide that
-      // published it, named, with a way out to its own write-up.
+      // published it, named, with a way out to its own write-up. A single
+      // guide has no row, so its full name stands at the top of the body.
       await pumpPage(tester, which: landing);
 
-      expect(find.text('DHV'), findsOneWidget);
+      expect(find.textContaining('DHV'), findsWidgets);
       expect(find.text('560 m AMSL'), findsOneWidget);
     });
   });
