@@ -1930,6 +1930,16 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
     );
   }
 
+  /// The week's colour: the most optimistic day of the seven.
+  FlyabilityLevel _weekSummaryLevel(List<String> windDirections) {
+    var best = FlyabilityLevel.unknown;
+    for (var day = 0; day < _forecastDayCount; day++) {
+      final level = _daySummaryLevel(day, windDirections);
+      if (_optimismRank(level) > _optimismRank(best)) best = level;
+    }
+    return best;
+  }
+
   /// The daily flyability of one day, from the most optimistic selected model.
   FlyabilityLevel _daySummaryLevel(
     int dayIndex,
@@ -2033,7 +2043,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
           child: _forecastDayChip(
             label: 'Week',
             selected: _forecastDayIndex == 0,
-            color: null,
+            color: FlyabilityHelper.getColorForLevel(
+              _weekSummaryLevel(windDirections),
+            ),
             onTap: () => _selectForecastDay(0),
           ),
         ),
