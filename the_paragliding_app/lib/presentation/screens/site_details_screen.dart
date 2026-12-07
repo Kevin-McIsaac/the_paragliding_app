@@ -1310,9 +1310,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
       child: Column(
         children: [
           TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+            isScrollable: false,
+            tabAlignment: TabAlignment.fill,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
             tabs: [
               for (final source in guides)
                 Tab(
@@ -2059,18 +2059,19 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
   /// The Week and day chips inside the Forecast tab.
   Widget _buildForecastDayRow(List<String> windDirections) {
     final today = DateTime.now();
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          _forecastDayChip(
+    return Row(
+      children: [
+        Expanded(
+          child: _forecastDayChip(
             label: 'Week',
             selected: _forecastDayIndex == 0,
             color: null,
             onTap: () => _selectForecastDay(0),
           ),
-          for (var day = 0; day < _forecastDayCount; day++)
-            _forecastDayChip(
+        ),
+        for (var day = 0; day < _forecastDayCount; day++)
+          Expanded(
+            child: _forecastDayChip(
               label: DateFormat('EEE').format(
                 today.add(Duration(days: day)),
               ),
@@ -2080,8 +2081,8 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
               ),
               onTap: () => _selectForecastDay(day + 1),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 
@@ -2106,8 +2107,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
             onTap: onTap,
             borderRadius: BorderRadius.circular(4),
             child: Container(
+              width: double.infinity,
               height: 26,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
               decoration: BoxDecoration(
                 color: background,
                 borderRadius: BorderRadius.circular(4),
@@ -2116,6 +2118,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
               alignment: Alignment.center,
               child: Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 9,
                   fontWeight: selected ? FontWeight.bold : FontWeight.w500,
