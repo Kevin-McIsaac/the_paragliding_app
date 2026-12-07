@@ -1,8 +1,9 @@
-• On a site's forecast, time runs down the side now, and each day or
-  weather model is a column, so one day reads top to bottom.
+• Tap a forecast cell or date to open the model forecast window. It
+  shows the wind rose, the conditions and the hourly forecast for every
+  weather model, all on one screen.
 
-• Forecast dates show the weekday and day number, like Sat 6, instead of
-  Today and Tomorrow.
+• Hover cards on forecast cells are gone. Tap a cell to read its
+  conditions.
 
-• The wind rose that appears when you hover a forecast cell now floats
-  above the table on a soft shadow.
+• Weather model columns keep a fixed order, and the Auto tooltip now
+  says that Open-Meteo picks the best model for the location.
