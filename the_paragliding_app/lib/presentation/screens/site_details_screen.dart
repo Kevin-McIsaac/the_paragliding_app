@@ -96,6 +96,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
   /// summary and the day tabs all read it.
   late ForecastSelection _selection;
 
+  /// The inner Forecast view: 0 is Week, 1-7 are the next seven days.
+  int _forecastDayIndex = 0;
+
   /// The wind the header rose shows, derived from the selection.
   WindData? get _headerWind {
     final forecast = _modelForecasts?[_selection.model];
@@ -177,19 +180,13 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
     return sources.isEmpty ? const [(provider: 'pge', id: '')] : sources;
   }
 
-  int get _dayTabCount => _isLanding ? 0 : 7;
+  /// The Forecast tab contains a Week view and seven day views.
+  static const int _forecastDayCount = 7;
 
-  /// The Forecast tab, seven day tabs, then one tab per guide.
-  int get _tabCount => (_isLanding ? 0 : 1 + _dayTabCount) + _sourceTabs.length;
+  /// The Forecast tab, then one tab per guide.
+  int get _tabCount => (_isLanding ? 0 : 1) + _sourceTabs.length;
 
-  /// A day index from the Forecast tab opens that day tab.
-  int get _initialTabIndex {
-    final day = widget.initialDayIndex;
-    if (!_isLanding && day != null && day >= 0 && day < _dayTabCount) {
-      return 1 + day;
-    }
-    return 0;
-  }
+  int get _initialTabIndex => 0;
 
   // _pgeSourceId went with the synthesised `pge_link`. It parsed the PGE
   // source id as an int, which is null for a landing - whose id is its
@@ -270,7 +267,6 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
         vsync: this,
         initialIndex: previousIndex.clamp(0, _tabCount - 1),
       );
-      _tabController!.addListener(_onTabChanged);
     });
   }
 
@@ -292,13 +288,16 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
     _selection = ForecastSelection.initial(
       initialDayIndex: widget.initialDayIndex,
     );
+    final initialDay = widget.initialDayIndex;
+    _forecastDayIndex = initialDay == null
+        ? 0
+        : 1 + initialDay.clamp(0, _forecastDayCount - 1);
     // Weather, plus one tab per contributing guide.
     _tabController = TabController(
       length: _tabCount,
       vsync: this,
       initialIndex: _initialTabIndex,
     );
-    _tabController!.addListener(_onTabChanged);
     // Resolve the catalogue entry first: it decides how many tabs there are,
     // and supplies the guide's own coordinates for the detail lookup.
     _loadCatalogSite().then((_) {
@@ -898,20 +897,6 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
                       child: Text('Forecast', style: TextStyle(fontSize: 12)),
                     ),
                   ),
-                if (!_isLanding)
-                  ...List.generate(7, (dayIndex) {
-                    final date = DateTime.now().add(Duration(days: dayIndex));
-                    return Tab(
-                      child: Tooltip(
-                        message:
-                            'Model forecast for ${DateFormat('EEEE, d MMMM').format(date)}',
-                        child: Text(
-                          DateFormat('EEE').format(date),
-                          style: const TextStyle(fontSize: 10),
-                        ),
-                      ),
-                    );
-                  }),
                 // One tab per contributing guide, named. The old single
                 // unlabelled tab held ParaglidingEarth data without saying
                 // so, and a launch can now come from more than one guide -
@@ -933,11 +918,6 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
                 controller: _tabController,
                 children: [
                   if (!_isLanding) _buildWeatherTab(windDirections),
-                  if (!_isLanding)
-                    ...List.generate(
-                      7,
-                      (dayIndex) => _buildDayTab(dayIndex, windDirections),
-                    ),
                   for (final source in _sourceTabs) _buildSourceTab(source),
                 ],
               ),
@@ -1732,10 +1712,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
       if (!mounted) return;
       setState(() {
         _selectedModels = models;
-        // A day tab needs a model that is one of its columns. The Forecast
-        // tab is different: its table is always Best Match, so it stays Auto.
-        final activeIndex = _tabController?.index ?? 0;
-        if (activeIndex != 0 && !models.contains(_selection.model)) {
+        // A day view needs a model that is one of its columns. The Week view
+        // is different: its table is always Best Match, so it stays Auto.
+        if (_forecastDayIndex != 0 && !models.contains(_selection.model)) {
           _selection = _selection.copyWith(model: _firstSelectedModel(models));
         }
       });
@@ -1804,62 +1783,54 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
     return WeatherModel.bestMatch;
   }
 
-  /// Change the shared selection. The day tab follows when asked.
-  void _setSelection(ForecastSelection next, {bool moveToDayTab = false}) {
+  void _setSelection(ForecastSelection next) {
     if (!mounted) return;
     setState(() => _selection = next);
-    if (moveToDayTab) _moveToSelectionDay();
   }
 
-  void _moveToSelectionDay() {
-    if (_isLanding) return;
-    final controller = _tabController;
-    if (controller == null) return;
+  /// Switch the inner Forecast view. 0 is Week, 1-7 are days.
+  void _selectForecastDay(int index, {int? hourIndex}) {
+    if (_isLanding || index < 0 || index > _forecastDayCount) return;
 
-    final dayIndex = _selection.dayIndex();
-    if (dayIndex < 0 || dayIndex >= _dayTabCount) return;
-
-    final index = 1 + dayIndex;
-    if (controller.index != index) controller.animateTo(index);
-  }
-
-  void _onTabChanged() {
-    if (_tabController?.indexIsChanging ?? false) return;
-    if (!mounted) return;
-
-    final index = _tabController?.index ?? 0;
     if (index == 0) {
-      // The Forecast summary is the Best Match forecast, so its model is Auto.
-      if (_selection.model != WeatherModel.bestMatch) {
-        setState(
-          () => _selection = _selection.copyWith(
-            model: WeatherModel.bestMatch,
-          ),
-        );
-      }
+      // The Week view is the Best Match summary, so its model is Auto.
+      _setSelection(
+        _selection.copyWith(
+          hourIndex: hourIndex,
+          model: WeatherModel.bestMatch,
+        ),
+      );
+      setState(() => _forecastDayIndex = 0);
       return;
     }
-
-    final dayIndex = index - 1;
-    if (dayIndex < 0 || dayIndex >= _dayTabCount) return;
 
     final today = DateTime.now();
     final date = DateTime(
       today.year,
       today.month,
       today.day,
-    ).add(Duration(days: dayIndex));
+    ).add(Duration(days: index - 1));
     final model = _selectedModels.contains(_selection.model)
         ? _selection.model
         : _firstSelectedModel(_selectedModels);
 
-    if (!DateUtils.isSameDay(date, _selection.date) ||
-        model != _selection.model) {
-      setState(() => _selection = _selection.copyWith(date: date, model: model));
-    }
+    _setSelection(
+      _selection.copyWith(
+        date: date,
+        hourIndex: hourIndex,
+        model: model,
+      ),
+    );
+    setState(() => _forecastDayIndex = index);
+
+    LoggingService.action('SiteDetails', 'forecast_day_open', {
+      'site_name': _effectiveSite?.name ?? widget.site?.name ?? 'Unknown Site',
+      'day_index': index - 1,
+      'hour_index': hourIndex,
+    });
   }
 
-  /// A cell in a day tab: date, time and model all change.
+  /// A cell in a day view: date, time and model all change.
   void _onDayCellTap(int dayIndex, WeatherModel model, int hourIndex) {
     final today = DateTime.now();
     final date = DateTime(
@@ -1879,12 +1850,12 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
     });
   }
 
-  /// One day tab: the model table for that date.
-  Widget _buildDayTab(int dayIndex, List<String> windDirections) {
+  /// The model table for one day, inside the Forecast tab.
+  Widget _buildDayView(int dayIndex, List<String> windDirections) {
     if (_modelError != null) {
-      return Center(
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32.0),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(_modelError!),
             const SizedBox(height: 8),
@@ -1898,7 +1869,10 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
     }
 
     if (_modelForecasts == null || _isLoadingModels) {
-      return const Center(child: CircularProgressIndicator());
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 32.0),
+        child: Center(child: CircularProgressIndicator()),
+      );
     }
 
     final today = DateTime.now();
@@ -1924,14 +1898,15 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
     );
   }
 
-  /// Open a day tab. A summary cell sets the time; a date header does not.
-  void _selectDayTab(int dayIndex, {int? hourIndex}) {
-    if (_isLanding) return;
-    final controller = _tabController;
-    if (controller == null) return;
-
-    final index = 1 + dayIndex;
-    if (index >= controller.length) return;
+  /// The daily flyability of one day, from the most optimistic selected model.
+  FlyabilityLevel _daySummaryLevel(
+    int dayIndex,
+    List<String> windDirections,
+  ) {
+    final forecasts = _modelForecasts;
+    if (forecasts == null || _selectedModels.isEmpty) {
+      return FlyabilityLevel.unknown;
+    }
 
     final today = DateTime.now();
     final date = DateTime(
@@ -1940,16 +1915,160 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
       today.day,
     ).add(Duration(days: dayIndex));
 
-    _setSelection(
-      _selection.copyWith(date: date, hourIndex: hourIndex),
-      moveToDayTab: true,
-    );
+    var best = FlyabilityLevel.unknown;
+    for (final model in WeatherModel.displayOrder) {
+      if (!_selectedModels.contains(model)) continue;
+      final forecast = forecasts[model];
+      if (forecast == null) continue;
 
-    LoggingService.action('SiteDetails', 'day_tab_open', {
-      'site_name': _effectiveSite?.name ?? widget.site?.name ?? 'Unknown Site',
-      'day_index': dayIndex,
-      'hour_index': hourIndex,
-    });
+      final levels = <FlyabilityLevel?>[];
+      for (var clock = 10; clock <= 16; clock++) {
+        final wind = forecast.getAtTime(
+          DateTime(date.year, date.month, date.day, clock),
+        );
+        levels.add(
+          wind == null
+              ? null
+              : FlyabilityHelper.getFlyabilityLevel(
+                  windData: wind,
+                  siteDirections: windDirections,
+                  maxSpeed: widget.maxWindSpeed,
+                  cautionSpeed: widget.cautionWindSpeed,
+                ),
+        );
+      }
+
+      final level = _summariseDay(levels);
+      if (_optimismRank(level) > _optimismRank(best)) best = level;
+    }
+    return best;
+  }
+
+  FlyabilityLevel _summariseDay(List<FlyabilityLevel?> levels) {
+    if (FlyabilityHelper.hasConsecutiveLevels(
+      levels: levels,
+      targetLevel: FlyabilityLevel.safe,
+    )) {
+      return FlyabilityLevel.safe;
+    }
+    if (FlyabilityHelper.hasConsecutiveLevels(
+          levels: levels,
+          targetLevel: FlyabilityLevel.caution,
+        ) ||
+        _hasGreenOrangePair(levels)) {
+      return FlyabilityLevel.caution;
+    }
+    if (levels.contains(FlyabilityLevel.unsafe)) {
+      return FlyabilityLevel.unsafe;
+    }
+    return FlyabilityLevel.unknown;
+  }
+
+  int _optimismRank(FlyabilityLevel level) {
+    switch (level) {
+      case FlyabilityLevel.safe:
+        return 3;
+      case FlyabilityLevel.caution:
+        return 2;
+      case FlyabilityLevel.unsafe:
+        return 1;
+      case FlyabilityLevel.unknown:
+        return 0;
+    }
+  }
+
+  bool _hasGreenOrangePair(List<FlyabilityLevel?> levels) {
+    for (var i = 0; i < levels.length - 1; i++) {
+      final current = levels[i];
+      final next = levels[i + 1];
+      if (current == null || next == null) continue;
+      if ((current == FlyabilityLevel.safe &&
+              next == FlyabilityLevel.caution) ||
+          (current == FlyabilityLevel.caution &&
+              next == FlyabilityLevel.safe)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// The Week and day chips inside the Forecast tab.
+  Widget _buildForecastDayRow(List<String> windDirections) {
+    final today = DateTime.now();
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _forecastDayChip(
+            label: 'Week',
+            selected: _forecastDayIndex == 0,
+            color: null,
+            onTap: () => _selectForecastDay(0),
+          ),
+          for (var day = 0; day < _forecastDayCount; day++)
+            _forecastDayChip(
+              label: DateFormat('EEE').format(
+                today.add(Duration(days: day)),
+              ),
+              selected: _forecastDayIndex == day + 1,
+              color: FlyabilityHelper.getColorForLevel(
+                _daySummaryLevel(day, windDirections),
+              ),
+              onTap: () => _selectForecastDay(day + 1),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _forecastDayChip({
+    required String label,
+    required bool selected,
+    required Color? color,
+    required VoidCallback onTap,
+  }) {
+    final background =
+        color ?? Theme.of(context).colorScheme.surfaceContainerHighest;
+    final foreground = color == null
+        ? Theme.of(context).colorScheme.onSurface
+        : (color.computeLuminance() > 0.5 ? Colors.black : Colors.white);
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(4),
+            child: Container(
+              height: 26,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: Colors.black.withValues(alpha: 0.12)),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                  color: foreground,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Container(
+            height: 2,
+            width: 26,
+            color: selected ? Colors.black : Colors.transparent,
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildWeatherTab(List<String> windDirections) {
@@ -1968,7 +2087,10 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
     // The ConstrainedBox(maxHeight: 390) that used to be here neither scrolled
     // nor clipped: one extra row and it painted overflow stripes.
     return RefreshIndicator(
-      onRefresh: _loadWindForecast,
+      onRefresh: () async {
+        await _loadWindForecast();
+        await _loadModelData();
+      },
       child: _scrollableTab(
         'forecast',
         Padding(
@@ -1977,17 +2099,19 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _build7DayForecastTable(windDirections),
+              _buildForecastDayRow(windDirections),
               const SizedBox(height: 8),
-              ForecastAttributionBar(
-                forecast: _windForecast,
-                onRefresh: () {
-                  _loadWindForecast();
-                },
-              ),
-              // ParaglidingEarth's prose weather description used to repeat
-              // here. It belongs to a guide, so it lives in that guide's tab
-              // now that the tabs say which guide they are.
+              if (_forecastDayIndex == 0) ...[
+                _build7DayForecastTable(windDirections),
+                const SizedBox(height: 8),
+                ForecastAttributionBar(
+                  forecast: _windForecast,
+                  onRefresh: () {
+                    _loadWindForecast();
+                  },
+                ),
+              ] else
+                _buildDayView(_forecastDayIndex - 1, windDirections),
             ],
           ),
         ),
@@ -2021,9 +2145,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
           ? selectedDay
           : null,
       selectedHourIndex: _selection.hourIndex,
-      onDayTap: (dayIndex) => _selectDayTab(dayIndex),
+      onDayTap: (dayIndex) => _selectForecastDay(1 + dayIndex),
       onCellTap: (dayIndex, hourIndex) =>
-          _selectDayTab(dayIndex, hourIndex: hourIndex),
+          _selectForecastDay(1 + dayIndex, hourIndex: hourIndex),
     );
   }
 
