@@ -184,7 +184,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
   static const int _forecastDayCount = 7;
 
   /// The Forecast tab, then one tab per guide.
-  int get _tabCount => (_isLanding ? 0 : 1) + _sourceTabs.length;
+  int get _tabCount => (_isLanding ? 0 : 1) + 1;
 
   int get _initialTabIndex => 0;
 
@@ -897,20 +897,17 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
                       child: Text('Forecast', style: TextStyle(fontSize: 12)),
                     ),
                   ),
-                // One tab per contributing guide, named. The old single
-                // unlabelled tab held ParaglidingEarth data without saying
-                // so, and a launch can now come from more than one guide -
-                // which disagree on names, ratings and sometimes position.
-                for (final source in _sourceTabs)
-                  Tab(
-                    child: Tooltip(
-                      message: _sourceTooltip(source.provider),
-                      child: Text(
-                        Guides.labelOf(source.provider),
-                        style: const TextStyle(fontSize: 12),
-                      ),
+                // The guides share one tab. Their own row lives inside it,
+                // so the top level stays short however many guides exist.
+                Tab(
+                  child: Tooltip(
+                    message: 'Guide information for this site',
+                    child: Text(
+                      'Site Guides',
+                      style: TextStyle(fontSize: 12),
                     ),
                   ),
+                ),
               ],
             ),
             Expanded(
@@ -918,7 +915,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
                 controller: _tabController,
                 children: [
                   if (!_isLanding) _buildWeatherTab(windDirections),
-                  for (final source in _sourceTabs) _buildSourceTab(source),
+                  _buildSiteGuidesTab(),
                 ],
               ),
             ),
@@ -1290,6 +1287,49 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
   /// publishes no per-site endpoint - only a whole-country export - so the
   /// prose worth reading (hazards, access, landowners) stays on its own site
   /// rather than being shipped or fetched wholesale.
+  /// The Site Guides tab: a second row of guides, or the one guide directly.
+  Widget _buildSiteGuidesTab() {
+    final guides = [..._sourceTabs]
+      ..sort(
+        (a, b) => Guides.labelOf(a.provider).compareTo(
+          Guides.labelOf(b.provider),
+        ),
+      );
+    if (guides.length == 1) return _buildSourceTab(guides.first);
+
+    return DefaultTabController(
+      length: guides.length,
+      child: Column(
+        children: [
+          TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+            tabs: [
+              for (final source in guides)
+                Tab(
+                  child: Tooltip(
+                    message: _sourceTooltip(source.provider),
+                    child: Text(
+                      Guides.labelOf(source.provider),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                for (final source in guides) _buildSourceTab(source),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSourceTab(({String provider, String id}) source) {
     if (source.provider == 'pge') return _buildTakeoffTab();
 
