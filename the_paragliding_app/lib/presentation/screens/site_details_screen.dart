@@ -81,11 +81,10 @@ class SiteDetailsScreen extends StatefulWidget {
   State<SiteDetailsScreen> createState() => SiteDetailsScreenState();
 }
 
-class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerProviderStateMixin {
+class SiteDetailsScreenState extends State<SiteDetailsScreen> {
   Map<String, dynamic>? _detailedData;
   bool _isLoadingDetails = false;
   String? _loadingError;
-  TabController? _tabController;
 
   // Wind data state
   WindData? _windData;
@@ -101,6 +100,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
 
   /// Set once the pilot taps a Week or day chip. A reload must not override it.
   bool _didPickForecastView = false;
+
+  /// The bottom navigation: 0 is Forecast, 1 is Site Guides.
+  int _topTabIndex = 0;
 
   /// The wind the header rose shows, derived from the selection.
   WindData? get _headerWind {
@@ -187,10 +189,6 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
   static const int _forecastDayCount = 7;
 
   /// The Forecast tab, then one tab per guide.
-  int get _tabCount => (_isLanding ? 0 : 1) + 1;
-
-  int get _initialTabIndex => 0;
-
   // _pgeSourceId went with the synthesised `pge_link`. It parsed the PGE
   // source id as an int, which is null for a landing - whose id is its
   // takeoff's with `-lz` appended - so it could not have addressed those pages
@@ -252,8 +250,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
   /// Load the catalogue entry a flown site points at, and rebuild the tabs.
   ///
   /// A flown site knows only its IGC takeoff point and name, so it cannot say
-  /// which guides describe the launch. The tab count depends on that, which
-  /// is why the controller is replaced here rather than settled in initState.
+  /// which guides describe the launch.
   Future<void> _loadCatalogSite() async {
     final ref = widget.site?.catalogRef;
     if (widget.paraglidingSite != null || ref == null) return;
@@ -261,16 +258,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
     final site = await PgeSitesDatabaseService.instance.getSiteByRef(ref);
     if (site == null || !mounted) return;
 
-    setState(() {
-      _catalogSite = site;
-      final previousIndex = _tabController?.index ?? _initialTabIndex;
-      _tabController?.dispose();
-      _tabController = TabController(
-        length: _tabCount,
-        vsync: this,
-        initialIndex: previousIndex.clamp(0, _tabCount - 1),
-      );
-    });
+    setState(() => _catalogSite = site);
   }
 
   /// The box the header's symbol is drawn in - the wind rose on a launch, the
@@ -300,12 +288,6 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
       'initial_day_index': initialDay,
       'forecast_day_index': _forecastDayIndex,
     });
-    // Weather, plus one tab per contributing guide.
-    _tabController = TabController(
-      length: _tabCount,
-      vsync: this,
-      initialIndex: _initialTabIndex,
-    );
     // Resolve the catalogue entry first: it decides how many tabs there are,
     // and supplies the guide's own coordinates for the detail lookup.
     _loadCatalogSite().then((_) {
@@ -424,7 +406,6 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
 
   @override
   void dispose() {
-    _tabController?.dispose();
     for (final controller in _tabScrollControllers.values) {
       controller.dispose();
     }
@@ -885,48 +866,35 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
                 ],
               ),
             ),
-            // Below the header, the tabs take the rest of the page. On a
-            // Scaffold body that is simply what Expanded means - no
-            // extents, no fixed heights, and nothing to outgrow.
-            TabBar(
-              controller: _tabController,
-              isScrollable: false,
-              tabAlignment: TabAlignment.fill,
-              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-              // Material 3's own indicator and divider, rather than the
-              // 1px hairline the previous overrides produced - which is
-              // why these did not read as tabs.
-              indicatorSize: TabBarIndicatorSize.tab,
-              tabs: [
-                if (!_isLanding)
-                  const Tab(
-                    child: Tooltip(
-                      message: 'Flyability forecast by hour by day',
-                      child: Text('Forecast', style: TextStyle(fontSize: 12)),
-                    ),
-                  ),
-                // The guides share one tab. Their own row lives inside it,
-                // so the top level stays short however many guides exist.
-                Tab(
-                  child: Tooltip(
-                    message: 'Guide information for this site',
-                    child: Text(
-                      'Site Guides',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            // The selected view takes the rest of the page. The top-level
+            // choice lives in the bottom navigation bar.
             Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  if (!_isLanding) _buildWeatherTab(windDirections),
-                  _buildSiteGuidesTab(),
+              child: _isLanding
+                  ? _buildSiteGuidesTab()
+                  : (_topTabIndex == 0
+                        ? _buildWeatherTab(windDirections)
+                        : _buildSiteGuidesTab()),
+            ),
+            if (!_isLanding)
+              NavigationBar(
+                selectedIndex: _topTabIndex,
+                onDestinationSelected: (index) {
+                  if (index == _topTabIndex) return;
+                  setState(() => _topTabIndex = index);
+                },
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.cloud_outlined),
+                    selectedIcon: Icon(Icons.cloud),
+                    label: 'Forecast',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.menu_book_outlined),
+                    selectedIcon: Icon(Icons.menu_book),
+                    label: 'Site Guides',
+                  ),
                 ],
               ),
-            ),
           ],
         ),
       ),
