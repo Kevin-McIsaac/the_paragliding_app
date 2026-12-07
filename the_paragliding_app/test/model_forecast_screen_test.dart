@@ -131,7 +131,7 @@ void main() {
     await tester.pump();
     expect(find.textContaining('12:00 · GFS'), findsOneWidget);
 
-    // The selected column moves first, so tap the same text, not the index.
+    // The columns stay in place, so the same cell is at the same place.
     await tester.tap(find.text('23-28'));
     await tester.pump();
 

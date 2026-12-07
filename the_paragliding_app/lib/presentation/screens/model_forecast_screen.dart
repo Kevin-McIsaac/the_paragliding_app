@@ -235,15 +235,9 @@ class _ModelForecastScreenState extends State<ModelForecastScreen> {
     _didApplyInitialHour = true;
   }
 
-  /// The table's own order: the selected model first, then by name.
+  /// The table's own column order: alphabetical by display name.
   List<WeatherModel> _orderedModels(Iterable<WeatherModel> models) {
-    final ordered = models.toList()
-      ..sort((a, b) {
-        if (a == _selectedModel) return -1;
-        if (b == _selectedModel) return 1;
-        return a.displayName.compareTo(b.displayName);
-      });
-    return ordered;
+    return models.toList()..sort(WeatherModel.byDisplayName);
   }
 
   WindData? get _selectedWindData {
@@ -502,7 +496,7 @@ class _ModelForecastScreenState extends State<ModelForecastScreen> {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
-        children: WeatherModel.values.map((model) {
+        children: WeatherModel.displayOrder.map((model) {
           final isSelected = _selectedModels.contains(model);
           final isLastSelected = isSelected && _selectedModels.length == 1;
           final canTap = _prefsReady && !isLastSelected;

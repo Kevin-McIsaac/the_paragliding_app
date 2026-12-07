@@ -43,13 +43,11 @@ class MultiModelForecastTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Get all models and sort them: selected model first, then alphabetically
-    final models = windDataByModel.keys.toList();
-    models.sort((a, b) {
-      if (a == selectedModel) return -1;
-      if (b == selectedModel) return 1;
-      return a.displayName.compareTo(b.displayName);
-    });
+    // Columns keep one order: alphabetically by display name. Moving the
+    // selected model first made a cell tap rearrange the table under the
+    // finger, so the column the pilot just tapped jumped to the start.
+    final models = windDataByModel.keys.toList()
+      ..sort(WeatherModel.byDisplayName);
 
     final tableBorder = TableBorder.all(
       color: Theme.of(context).dividerColor,
