@@ -5,6 +5,7 @@ import '../../data/models/wind_data.dart';
 import '../../services/logging_service.dart';
 import '../../utils/flyability_helper.dart';
 import '../../utils/flyability_constants.dart';
+import '../screens/model_forecast_screen.dart';
 import '../screens/site_details_screen.dart';
 import 'multi_site_flyability_table.dart';
 import 'fixed_column_table.dart';
@@ -17,8 +18,7 @@ import 'fixed_column_table.dart';
 /// - Click site name: Opens that site's page, the same route the map marker
 ///   uses. The day-by-hour table lives there, so the Forecast tab no longer
 ///   grows a second copy of it.
-/// - Click cell: Opens that site's page with that day's model comparison
-///   already expanded
+/// - Click cell: Opens the model forecast window for that site and day
 class WeekSummaryTable extends StatefulWidget {
   final List<ParaglidingSite> sites;
   final Map<int, Map<String, List<WindData?>>> windDataByDay; // dayIndex -> siteKey -> hourly data
@@ -55,15 +55,13 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
 
   /// Open a site's page - the route the Sites map marker already uses.
   ///
-  /// [comparisonDayIndex] opens that day's model comparison on arrival. A
-  /// summary cell passes it, so one tap reaches the site and the comparison
-  /// instead of expanding a second copy of the forecast here. A site name
-  /// passes nothing and lands on the plain forecast table.
-  void _openSitePage(ParaglidingSite site, {int? comparisonDayIndex}) {
+  /// A site name lands on the plain forecast table. A summary cell no longer
+  /// comes here: it opens the model forecast window directly, because the
+  /// cell already names the site and the day.
+  void _openSitePage(ParaglidingSite site) {
     LoggingService.action('Forecast', 'site_page_open', {
       'site_id': site.id,
       'site_name': site.name,
-      'comparison_day_index': comparisonDayIndex,
     });
 
     Navigator.of(context).push(
@@ -74,14 +72,29 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
           maxWindSpeed: widget.maxWindSpeed,
           cautionWindSpeed: widget.cautionWindSpeed,
           onFavoriteToggled: widget.onDataChanged,
-          initialComparisonDayIndex: comparisonDayIndex,
         ),
       ),
     );
   }
 
+  /// Open the model forecast window for one site and day.
   void _onCellTap(ParaglidingSite site, int dayIndex) {
-    _openSitePage(site, comparisonDayIndex: dayIndex);
+    LoggingService.action('Forecast', 'model_window_open', {
+      'site_id': site.id,
+      'site_name': site.name,
+      'day_index': dayIndex,
+    });
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => ModelForecastScreen(
+          site: site,
+          date: DateTime.now().add(Duration(days: dayIndex)),
+          maxWindSpeed: widget.maxWindSpeed,
+          cautionWindSpeed: widget.cautionWindSpeed,
+        ),
+      ),
+    );
   }
 
   @override
@@ -154,7 +167,7 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
           child: Text(
-            'Tap a date for all sites, or a site or cell to open its page',
+            'Tap a date for all sites, a site name for its page, or a cell for its models',
             style: Theme.of(context).textTheme.bodySmall,
             textAlign: TextAlign.center,
           ),
@@ -397,28 +410,20 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
 
     final bgColor = FlyabilityHelper.getColorForLevel(flyabilityLevel);
 
-    // Generate tooltip
-    final tooltipMessage = _generateTooltip(
-      flyabilityLevel: flyabilityLevel,
-      peakHours: peakHours,
-      site: site,
-      dayIndex: dayIndex,
-    );
-
+    // No hover tooltip. A summary cell is a tap target, and the hover card
+    // covered the table. The cell opens the model forecast window for the day.
     return InkWell(
+      key: ValueKey('summary-${generateSiteKey(site)}-$dayIndex'),
       onTap: () => _onCellTap(site, dayIndex),
-      child: Tooltip(
-        message: tooltipMessage,
+      child: Container(
+        height: 48.0, // Week summary uses larger cells
+        alignment: Alignment.center,
         child: Container(
-          height: 48.0, // Week summary uses larger cells
-          alignment: Alignment.center,
-          child: Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: bgColor,
-            ),
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: bgColor,
           ),
         ),
       ),
@@ -485,24 +490,6 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
       }
     }
     return false;
-  }
-
-  String _generateTooltip({
-    required FlyabilityLevel flyabilityLevel,
-    required List<WindData?> peakHours,
-    required ParaglidingSite site,
-    required int dayIndex,
-  }) {
-    final date = DateTime.now().add(Duration(days: dayIndex));
-    final formattedDate = DateFormat('EEE, MMM d').format(date);
-
-    final levelText = flyabilityLevel == FlyabilityLevel.safe
-        ? 'Flyable'
-        : flyabilityLevel == FlyabilityLevel.caution
-            ? 'Caution'
-            : 'Not Flyable';
-
-    return '$formattedDate - ${site.name}\n$levelText (based on 10am-4pm conditions)\nTap to open this site and compare models';
   }
 
   Widget _buildLegendItem(Color color, String label, String tooltip) {

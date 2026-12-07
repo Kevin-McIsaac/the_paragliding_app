@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../data/models/site.dart';
 import '../../data/models/guide.dart';
@@ -21,7 +20,7 @@ import '../widgets/wind_rose_widget.dart';
 import '../widgets/windsock_marker.dart';
 import '../widgets/site_forecast_table.dart';
 import '../widgets/forecast_attribution_bar.dart';
-import '../widgets/forecast_comparison_panel.dart';
+import 'model_forecast_screen.dart';
 
 /// How far a launch stands above its landing area, in whole metres.
 ///
@@ -55,13 +54,6 @@ class SiteDetailsScreen extends StatefulWidget {
   final Function(WindData)? onWindDataFetched;
   final Function()? onFavoriteToggled;
 
-  /// A day index (0-6) whose model comparison opens with the page.
-  ///
-  /// The Forecast tab passes this when a summary cell is tapped, so one tap
-  /// reaches both the site and that day's comparison. Null opens the page with
-  /// the forecast table alone.
-  final int? initialComparisonDayIndex;
-
   const SiteDetailsScreen({
     super.key,
     this.site,
@@ -72,7 +64,6 @@ class SiteDetailsScreen extends StatefulWidget {
     required this.cautionWindSpeed,
     this.onWindDataFetched,
     this.onFavoriteToggled,
-    this.initialComparisonDayIndex,
   });
 
   @override
@@ -89,10 +80,6 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
   WindData? _windData;
   WindForecast? _windForecast;
   bool _isLoadingForecast = false;
-
-  /// The day whose model comparison is open below the forecast table. Null
-  /// means the table stands alone.
-  int? _selectedComparisonDayIndex;
 
   // Favorites state
   bool _isFavorite = false;
@@ -233,12 +220,6 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
   @override
   void initState() {
     super.initState();
-    // A cell tapped in the Forecast tab asks for its day's comparison. The
-    // panel itself waits for the forecast and the model selection, so the
-    // index is safe to hold before either arrives.
-    final requestedDay = widget.initialComparisonDayIndex;
-    _selectedComparisonDayIndex =
-        requestedDay != null && requestedDay >= 0 && requestedDay < 7 ? requestedDay : null;
     // Weather, plus one tab per contributing guide.
     _tabController = TabController(length: (_isLanding ? 0 : 1) + _sourceTabs.length, vsync: this);
     // Resolve the catalogue entry first: it decides how many tabs there are,
@@ -1665,8 +1646,6 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
               ),
               _buildForecastTableHeader(context),
               _build7DayForecastTable(windDirections),
-              if (_selectedComparisonDayIndex != null)
-                _buildComparisonPanel(context, windDirections),
               // ParaglidingEarth's prose weather description used to repeat
               // here. It belongs to a guide, so it lives in that guide's tab
               // now that the tabs say which guide they are.
@@ -1697,7 +1676,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
           ),
           const SizedBox(height: 4),
           Text(
-            'Hourly flyability, 7am–7pm. Tap a date to compare models.',
+            'Hourly flyability, 7am–7pm. Tap a date or a cell to compare models.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -1728,77 +1707,54 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> with SingleTickerP
       windDataByDay: windDataByDay,
       maxWindSpeed: widget.maxWindSpeed,
       cautionWindSpeed: widget.cautionWindSpeed,
-      selectedDayIndex: _selectedComparisonDayIndex,
-      onDayTap: _onForecastDayTap,
+      onDayTap: (dayIndex) => _openModelForecast(
+        dayIndex,
+        windDirections: windDirections,
+      ),
+      onCellTap: (dayIndex, hourIndex) => _openModelForecast(
+        dayIndex,
+        hourIndex: hourIndex,
+        windDirections: windDirections,
+      ),
     );
   }
 
-  /// Open the model comparison for a day, or close it when it is already open.
+  /// Open the model forecast window for a day.
   ///
-  /// The Forecast tab reaches this same comparison through
-  /// [initialComparisonDayIndex], so a day means one thing across the app even
-  /// though the two tables reach it differently.
-  void _onForecastDayTap(int dayIndex) {
-    final isOpen = _selectedComparisonDayIndex == dayIndex;
-    LoggingService.action('SiteDetails', 'forecast_day_tap', {
+  /// A date header opens the window on the current forecast. A cell also
+  /// selects its hour, so the rose and the sub-heading start on the time that
+  /// was tapped.
+  void _openModelForecast(
+    int dayIndex, {
+    int? hourIndex,
+    required List<String> windDirections,
+  }) {
+    final date = DateTime.now().add(Duration(days: dayIndex));
+    LoggingService.action('SiteDetails', 'model_window_open', {
       'site_name': _effectiveSite?.name ?? widget.site?.name ?? 'Unknown Site',
       'day_index': dayIndex,
-      'opening': !isOpen,
+      'hour_index': hourIndex,
     });
-    setState(() {
-      _selectedComparisonDayIndex = isOpen ? null : dayIndex;
-    });
-  }
 
-  /// The comparison for the open day, below the table.
-  Widget _buildComparisonPanel(BuildContext context, List<String> windDirections) {
-    final dayIndex = _selectedComparisonDayIndex!;
-    final date = DateTime.now().add(Duration(days: dayIndex));
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Divider(height: 32, thickness: 2),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8.0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  DateFormat('EEEE, MMMM d').format(date),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close, size: 20),
-                onPressed: () => setState(() => _selectedComparisonDayIndex = null),
-                tooltip: 'Close comparison',
-              ),
-            ],
-          ),
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => ModelForecastScreen(
+          site: _comparisonSite(windDirections: windDirections),
+          date: date,
+          maxWindSpeed: widget.maxWindSpeed,
+          cautionWindSpeed: widget.cautionWindSpeed,
+          initialHourIndex: hourIndex,
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-          child: ForecastComparisonPanel(
-            site: _comparisonSite(windDirections),
-            date: date,
-            maxWindSpeed: widget.maxWindSpeed,
-            cautionWindSpeed: widget.cautionWindSpeed,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  /// The site the comparison fetches for.
+  /// The site the model window fetches for.
   ///
   /// The catalogue entry carries the guide's own coordinates and launchable
   /// directions, which is what the flyability judgement uses. A flown site with
   /// no catalogue row has no resolved entry, so its own record stands in.
-  ParaglidingSite _comparisonSite(List<String> windDirections) {
+  ParaglidingSite _comparisonSite({required List<String> windDirections}) {
     final catalog = _effectiveSite;
     if (catalog != null) return catalog;
 

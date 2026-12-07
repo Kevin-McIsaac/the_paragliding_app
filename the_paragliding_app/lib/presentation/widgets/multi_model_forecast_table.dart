@@ -22,6 +22,14 @@ class MultiModelForecastTable extends StatelessWidget {
   final double cautionWindSpeed;
   final WeatherModel? selectedModel; // Currently selected model to highlight
 
+  /// The hour whose cell is open, if any. The cell gets an outline so the
+  /// wind rose above the table and the table agree on one cell.
+  final int? selectedHourIndex;
+
+  /// Called with the tapped model and hour index (0 is 07:00). Null leaves
+  /// the cells inert.
+  final void Function(WeatherModel model, int hourIndex)? onCellTap;
+
   const MultiModelForecastTable({
     super.key,
     required this.site,
@@ -29,6 +37,8 @@ class MultiModelForecastTable extends StatelessWidget {
     required this.maxWindSpeed,
     required this.cautionWindSpeed,
     this.selectedModel,
+    this.selectedHourIndex,
+    this.onCellTap,
   });
 
   @override
@@ -171,6 +181,7 @@ class MultiModelForecastTable extends StatelessWidget {
   Widget _buildModelDataCell(BuildContext context, WeatherModel model, int hourIndex) {
     final modelWindData = windDataByModel[model];
     final isSelected = model == selectedModel;
+    final isSelectedCell = isSelected && hourIndex == selectedHourIndex;
 
     Widget cell;
     if (modelWindData == null ||
@@ -186,10 +197,27 @@ class MultiModelForecastTable extends StatelessWidget {
       );
     }
 
+    if (onCellTap != null) {
+      cell = InkWell(
+        onTap: () => onCellTap!(model, hourIndex),
+        child: cell,
+      );
+    }
+
     if (!isSelected) return cell;
 
     return Container(
       color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.1),
+      // The outline is painted over the cell, so it adds no size to the fixed
+      // row height.
+      foregroundDecoration: isSelectedCell
+          ? BoxDecoration(
+              border: Border.all(
+                color: Theme.of(context).colorScheme.primary,
+                width: 2,
+              ),
+            )
+          : null,
       child: cell,
     );
   }
