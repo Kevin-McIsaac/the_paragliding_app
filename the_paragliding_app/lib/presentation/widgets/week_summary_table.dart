@@ -5,7 +5,6 @@ import '../../data/models/wind_data.dart';
 import '../../services/logging_service.dart';
 import '../../utils/flyability_helper.dart';
 import '../../utils/flyability_constants.dart';
-import '../screens/model_forecast_screen.dart';
 import '../screens/site_details_screen.dart';
 import 'multi_site_flyability_table.dart';
 import 'fixed_column_table.dart';
@@ -77,9 +76,12 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
     );
   }
 
-  /// Open the model forecast window for one site and day.
+  /// Open the site page on one day's tab.
+  ///
+  /// The day tabs live on the site page, so a summary cell opens that page
+  /// with the day selected instead of pushing a separate window.
   void _onCellTap(ParaglidingSite site, int dayIndex) {
-    LoggingService.action('Forecast', 'model_window_open', {
+    LoggingService.action('Forecast', 'day_tab_open', {
       'site_id': site.id,
       'site_name': site.name,
       'day_index': dayIndex,
@@ -87,11 +89,13 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
 
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => ModelForecastScreen(
-          site: site,
-          date: DateTime.now().add(Duration(days: dayIndex)),
+        builder: (context) => SiteDetailsScreen(
+          site: null,
+          paraglidingSite: site,
           maxWindSpeed: widget.maxWindSpeed,
           cautionWindSpeed: widget.cautionWindSpeed,
+          onFavoriteToggled: widget.onDataChanged,
+          initialDayIndex: dayIndex,
         ),
       ),
     );
