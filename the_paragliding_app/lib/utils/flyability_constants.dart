@@ -3,7 +3,7 @@ import '../data/models/paragliding_site.dart';
 /// Shared constants and utilities for flyability forecast tables
 class FlyabilityConstants {
   // Table display constants
-  static const double cellSize = 32.0;
+  static const double cellSize = 36.0;
   static const double siteColumnWidth = 120.0;
   static const double headerHeight = 36.0;
 

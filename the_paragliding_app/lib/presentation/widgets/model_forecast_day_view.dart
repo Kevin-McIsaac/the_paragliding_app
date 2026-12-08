@@ -37,6 +37,9 @@ class ModelForecastDayView extends StatelessWidget {
   final double maxWindSpeed;
   final double cautionWindSpeed;
 
+  /// Optional source line. It sits above the model pills.
+  final Widget? attribution;
+
   const ModelForecastDayView({
     super.key,
     required this.site,
@@ -49,6 +52,7 @@ class ModelForecastDayView extends StatelessWidget {
     required this.onCellTap,
     required this.maxWindSpeed,
     required this.cautionWindSpeed,
+    this.attribution,
   });
 
   DateTime get _date => DateTime(date.year, date.month, date.day);
@@ -107,6 +111,7 @@ class ModelForecastDayView extends StatelessWidget {
         const FlyabilityLegend(
           padding: EdgeInsets.symmetric(vertical: 8),
         ),
+        ?attribution,
         const SizedBox(height: 8),
         _buildModelSelector(context),
       ],

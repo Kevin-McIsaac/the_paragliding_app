@@ -164,15 +164,6 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
         // Legend
         const FlyabilityLegend(),
 
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Text(
-            'Tap a date for all sites, a site name for its page, or a cell for its models',
-            style: Theme.of(context).textTheme.bodySmall,
-            textAlign: TextAlign.center,
-          ),
-        ),
-
         // Detail table (shown below summary)
         if (_selectedDayIndex != null) _buildDetailSection(context),
       ],

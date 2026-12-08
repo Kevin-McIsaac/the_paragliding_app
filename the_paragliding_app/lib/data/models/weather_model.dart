@@ -31,7 +31,7 @@ enum WeatherModel {
   /// Auto is the provider's own choice, so the attribution names it as well
   /// as the Best Match label.
   String get attributionText => this == WeatherModel.bestMatch
-      ? 'Forecast: Open-Meteo Auto (Best Match)'
+      ? 'Open-Meteo Auto'
       : 'Forecast: Open-Meteo ($displayName)';
 
   /// Parse from API value string (e.g., "gfs_seamless" -> WeatherModel.gfsSeamless)

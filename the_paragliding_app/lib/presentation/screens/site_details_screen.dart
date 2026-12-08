@@ -1944,6 +1944,13 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
           _onDayCellTap(dayIndex, model, hourIndex),
       maxWindSpeed: widget.maxWindSpeed,
       cautionWindSpeed: widget.cautionWindSpeed,
+      attribution: ForecastAttributionBar(
+        forecast: _modelForecasts?[_selection.model] ?? _windForecast,
+        model: _selection.model,
+        onRefresh: () {
+          _loadWindForecast();
+        },
+      ),
     );
   }
 
@@ -2170,7 +2177,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
       child: _scrollableTab(
         'forecast',
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2183,7 +2190,8 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
                   padding: EdgeInsets.symmetric(vertical: 8),
                 ),
                 ForecastAttributionBar(
-                  forecast: _windForecast,
+                  forecast: _modelForecasts?[_selection.model] ?? _windForecast,
+                  model: _selection.model,
                   onRefresh: () {
                     _loadWindForecast();
                   },

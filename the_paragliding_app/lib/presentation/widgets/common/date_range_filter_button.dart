@@ -21,29 +21,51 @@ class DateRangeFilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton<String>(
-      onSelected: onSelected,
-      icon: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.calendar_today, size: 16),
-          const SizedBox(width: 4),
-          Text(
-            selectedPreset == 'custom' && selectedDateRange != null
-                ? formatRange(selectedDateRange!)
-                : presetLabel(selectedPreset),
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+    return MenuAnchor(
+      builder: (context, controller, child) {
+        return TextButton(
+          onPressed: () {
+            if (controller.isOpen) {
+              controller.close();
+            } else {
+              controller.open();
+            }
+          },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.calendar_today, size: 16),
+              const SizedBox(width: 4),
+              Text(
+                selectedPreset == 'custom' && selectedDateRange != null
+                    ? formatRange(selectedDateRange!)
+                    : presetLabel(selectedPreset),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const Icon(Icons.arrow_drop_down, size: 18),
+            ],
           ),
-          const Icon(Icons.arrow_drop_down, size: 18),
-        ],
-      ),
-      itemBuilder: (context) => const [
-        PopupMenuItem(value: 'all', child: Text('All time')),
-        PopupMenuItem(value: '12_months', child: Text('Last 12 months')),
-        PopupMenuItem(value: '6_months', child: Text('Last 6 months')),
-        PopupMenuItem(value: '3_months', child: Text('Last 3 months')),
-        PopupMenuDivider(),
-        PopupMenuItem(value: 'custom', child: Text('Custom range...')),
+        );
+      },
+      menuChildren: [
+        for (final entry in const [
+          ('all', 'All time'),
+          ('12_months', 'Last 12 months'),
+          ('6_months', 'Last 6 months'),
+          ('3_months', 'Last 3 months'),
+        ])
+          MenuItemButton(
+            onPressed: () => onSelected(entry.$1),
+            child: Text(entry.$2),
+          ),
+        const Divider(),
+        MenuItemButton(
+          onPressed: () => onSelected('custom'),
+          child: const Text('Custom range...'),
+        ),
       ],
     );
   }
