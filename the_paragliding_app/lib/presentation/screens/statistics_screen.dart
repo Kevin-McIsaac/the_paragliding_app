@@ -7,6 +7,7 @@ import '../widgets/common/app_error_state.dart';
 import '../widgets/common/app_empty_state.dart';
 import '../widgets/common/app_menu_button.dart';
 import '../widgets/common/date_range_filter_button.dart';
+import '../widgets/common/app_stat_card.dart';
 
 class StatisticsScreen extends StatefulWidget {
   /// Optional callback to reload data after database changes.
@@ -337,6 +338,69 @@ class StatisticsScreenState extends State<StatisticsScreen> {
     }
   }
 
+  Widget _buildSummaryCards() {
+    final totalFlights = _yearlyStats.fold<int>(
+      0,
+      (sum, row) => sum + ((row['flight_count'] as int?) ?? 0),
+    );
+    final totalHours = _yearlyStats.fold<double>(
+      0,
+      (sum, row) => sum + ((row['total_hours'] as num?)?.toDouble() ?? 0),
+    );
+
+    final cards = <Widget>[
+      AppStatCard(
+        label: 'Total Flights',
+        value: '$totalFlights',
+        icon: Icons.flight,
+      ),
+      AppStatCard(
+        label: 'Total Hours',
+        value: '${totalHours.toStringAsFixed(0)}h',
+        icon: Icons.schedule,
+      ),
+      AppStatCard(
+        label: 'Sites',
+        value: '${_siteStats.length}',
+        icon: Icons.location_on,
+      ),
+      AppStatCard(
+        label: 'Wings',
+        value: '${_wingStats.length}',
+        icon: Icons.paragliding,
+      ),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 600 ? 4 : 2;
+          const spacing = 12.0;
+          final width =
+              (constraints.maxWidth - spacing * (columns - 1)) / columns;
+          return Wrap(
+            spacing: spacing,
+            runSpacing: spacing,
+            children: [
+              for (final card in cards)
+                SizedBox(
+                  width: width,
+                  child: Card(
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: card,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildDateRangeSelector() {
     // Only show range info (SegmentedButton is now in top bar)
     if (_isLoading || _errorMessage != null) {
@@ -426,7 +490,8 @@ class StatisticsScreenState extends State<StatisticsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Date range info at top
+          // Headline figures, then the detailed tables.
+          _buildSummaryCards(),
           _buildDateRangeSelector(),
 
           // Yearly Statistics Section

@@ -96,7 +96,7 @@ class MultiModelForecastTable extends StatelessWidget {
 
   Widget _buildHeaderCell(String text, {bool isFirst = false}) {
     return Container(
-      height: FlyabilityConstants.cellSize,
+      height: FlyabilityConstants.headerHeight,
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 2.0),
       child: Text(
@@ -116,7 +116,7 @@ class MultiModelForecastTable extends StatelessWidget {
     return Tooltip(
       message: '${model.displayName}\n${model.description}',
       child: Container(
-        height: FlyabilityConstants.cellSize,
+        height: FlyabilityConstants.headerHeight,
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 2.0),
         decoration: isSelected

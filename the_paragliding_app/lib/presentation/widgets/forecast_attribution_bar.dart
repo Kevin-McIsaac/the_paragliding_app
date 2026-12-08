@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../data/models/wind_forecast.dart';
+import '../../data/models/weather_model.dart';
 import '../../services/weather_service.dart';
 
 /// Shared widget for displaying weather forecast attribution with freshness indicator
@@ -20,6 +21,10 @@ class ForecastAttributionBar extends StatelessWidget {
   /// If null, only attribution text is shown
   final WindForecast? forecast;
 
+  /// Optional model override. When set, the attribution names this model
+  /// instead of the globally current one.
+  final WeatherModel? model;
+
   /// Optional callback for refresh button
   /// If null, refresh button is not shown
   final VoidCallback? onRefresh;
@@ -35,6 +40,7 @@ class ForecastAttributionBar extends StatelessWidget {
   const ForecastAttributionBar({
     super.key,
     this.forecast,
+    this.model,
     this.onRefresh,
     this.customAgeText,
     this.isCustomStale,
@@ -45,7 +51,7 @@ class ForecastAttributionBar extends StatelessWidget {
     return FutureBuilder<String>(
       future: _getAttributionText(),
       builder: (context, snapshot) {
-        final attributionText = snapshot.data ?? 'Forecast: Open-Meteo';
+        final attributionText = snapshot.data ?? 'Open-Meteo';
         final ageText = customAgeText ?? _formatForecastAge();
         final isStale = isCustomStale ?? (forecast != null && !forecast!.isFresh);
 
@@ -57,18 +63,13 @@ class ForecastAttributionBar extends StatelessWidget {
             children: [
               // Attribution text (clickable) - wrapped in Flexible to prevent overflow
               Flexible(
-                child: TextButton(
-                  onPressed: () async {
+                child: GestureDetector(
+                  onTap: () async {
                     await launchUrl(
                       Uri.parse('https://open-meteo.com'),
                       mode: LaunchMode.externalApplication,
                     );
                   },
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
                   child: Text(
                     attributionText,
                     style: TextStyle(
@@ -79,6 +80,7 @@ class ForecastAttributionBar extends StatelessWidget {
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w500,
                     ),
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -160,8 +162,9 @@ class ForecastAttributionBar extends StatelessWidget {
 
   /// Get attribution text with current weather model
   Future<String> _getAttributionText() async {
-    final model = await WeatherService.instance.getCurrentModel();
-    return model.attributionText;
+    if (model != null) return model!.attributionText;
+    final current = await WeatherService.instance.getCurrentModel();
+    return current.attributionText;
   }
 
   /// Format the age of the forecast data (e.g., "2 minutes ago", "3 hours ago")
