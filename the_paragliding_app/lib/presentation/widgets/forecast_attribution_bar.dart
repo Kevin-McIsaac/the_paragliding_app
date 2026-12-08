@@ -167,25 +167,15 @@ class ForecastAttributionBar extends StatelessWidget {
     return current.attributionText;
   }
 
-  /// Format the age of the forecast data (e.g., "2 minutes ago", "3 hours ago")
+  /// Format the age compactly: "now", "48m", "3h" or "2d".
   String _formatForecastAge() {
     if (forecast == null) return '';
 
     final age = DateTime.now().difference(forecast!.fetchedAt);
 
-    if (age.inMinutes < 1) {
-      return 'just now';
-    } else if (age.inMinutes < 60) {
-      final minutes = age.inMinutes;
-      return '$minutes minute${minutes == 1 ? '' : 's'} ago';
-    } else {
-      final hours = age.inHours;
-      final minutes = age.inMinutes % 60;
-      if (minutes == 0) {
-        return '$hours hour${hours == 1 ? '' : 's'} ago';
-      } else {
-        return '$hours hour${hours == 1 ? '' : 's'}, $minutes min ago';
-      }
-    }
+    if (age.inMinutes < 1) return 'now';
+    if (age.inMinutes < 60) return '${age.inMinutes}m';
+    if (age.inHours < 24) return '${age.inHours}h';
+    return '${age.inDays}d';
   }
 }
