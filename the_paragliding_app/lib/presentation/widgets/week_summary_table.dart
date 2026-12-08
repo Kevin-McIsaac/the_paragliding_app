@@ -6,7 +6,6 @@ import '../../services/logging_service.dart';
 import '../../utils/flyability_helper.dart';
 import '../../utils/flyability_constants.dart';
 import '../screens/site_details_screen.dart';
-import 'common/flyability_legend.dart';
 import 'multi_site_flyability_table.dart';
 import 'fixed_column_table.dart';
 
@@ -161,8 +160,6 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
           },
         ),
 
-        // Legend
-        const FlyabilityLegend(),
 
         // Detail table (shown below summary)
         if (_selectedDayIndex != null) _buildDetailSection(context),

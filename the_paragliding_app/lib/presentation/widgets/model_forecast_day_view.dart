@@ -5,7 +5,6 @@ import '../../data/models/wind_forecast.dart';
 import '../../data/models/weather_model.dart';
 import '../../utils/flyability_constants.dart';
 import 'multi_model_forecast_table.dart';
-import 'common/flyability_legend.dart';
 
 /// One day's model table, shown in a day tab on the site page.
 ///
@@ -37,8 +36,8 @@ class ModelForecastDayView extends StatelessWidget {
   final double maxWindSpeed;
   final double cautionWindSpeed;
 
-  /// Optional source line. It sits above the model pills.
-  final Widget? attribution;
+  /// Optional legend and source block. It sits above the model pills.
+  final Widget? footer;
 
   const ModelForecastDayView({
     super.key,
@@ -52,7 +51,7 @@ class ModelForecastDayView extends StatelessWidget {
     required this.onCellTap,
     required this.maxWindSpeed,
     required this.cautionWindSpeed,
-    this.attribution,
+    this.footer,
   });
 
   DateTime get _date => DateTime(date.year, date.month, date.day);
@@ -108,10 +107,7 @@ class ModelForecastDayView extends StatelessWidget {
             selectedHourIndex: selectedHourIndex,
             onCellTap: onCellTap,
           ),
-        const FlyabilityLegend(
-          padding: EdgeInsets.symmetric(vertical: 8),
-        ),
-        ?attribution,
+        ?footer,
         const SizedBox(height: 8),
         _buildModelSelector(context),
       ],

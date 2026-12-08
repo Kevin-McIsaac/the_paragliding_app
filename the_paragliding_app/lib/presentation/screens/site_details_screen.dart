@@ -23,9 +23,8 @@ import '../../utils/preferences_helper.dart';
 import '../widgets/wind_rose_widget.dart';
 import '../widgets/windsock_marker.dart';
 import '../widgets/site_forecast_table.dart';
-import '../widgets/forecast_attribution_bar.dart';
 import '../widgets/model_forecast_day_view.dart';
-import '../widgets/common/flyability_legend.dart';
+import '../widgets/common/forecast_summary_footer.dart';
 
 /// How far a launch stands above its landing area, in whole metres.
 ///
@@ -1746,7 +1745,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
       setState(() {
         _selectedModels = models;
         // A day view needs a model that is one of its columns. The Week view
-        // is different: its table is always Best Match, so it stays Auto.
+        // is different: its table is always Auto, so the model stays Auto.
         if (_forecastDayIndex != 0 && !models.contains(_selection.model)) {
           _selection = _selection.copyWith(model: _firstSelectedModel(models));
         }
@@ -1842,7 +1841,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
     _didPickForecastView = true;
 
     if (index == 0) {
-      // The Week view is the Best Match summary, so its model is Auto.
+      // The Week view is the Auto summary, so its model is Auto.
       _setSelection(
         _selection.copyWith(
           hourIndex: hourIndex,
@@ -1944,9 +1943,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
           _onDayCellTap(dayIndex, model, hourIndex),
       maxWindSpeed: widget.maxWindSpeed,
       cautionWindSpeed: widget.cautionWindSpeed,
-      attribution: ForecastAttributionBar(
-        forecast: _modelForecasts?[_selection.model] ?? _windForecast,
+      footer: ForecastSummaryFooter(
         model: _selection.model,
+        forecast: _modelForecasts?[_selection.model] ?? _windForecast,
         onRefresh: () {
           _loadWindForecast();
         },
@@ -2186,12 +2185,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
               const SizedBox(height: 8),
               if (_forecastDayIndex == 0) ...[
                 _build7DayForecastTable(windDirections),
-                const FlyabilityLegend(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                ),
-                ForecastAttributionBar(
-                  forecast: _modelForecasts?[_selection.model] ?? _windForecast,
+                ForecastSummaryFooter(
                   model: _selection.model,
+                  forecast: _modelForecasts?[_selection.model] ?? _windForecast,
                   onRefresh: () {
                     _loadWindForecast();
                   },

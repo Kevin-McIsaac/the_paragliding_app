@@ -439,7 +439,7 @@ class WeatherService {
           '&forecast_days=7'
           '&timezone=auto';
 
-      // Add models parameter if not using best match
+      // Add the models parameter if not using Auto
       if (modelParam != null) {
         urlString += '&models=$modelParam';
       }
@@ -505,7 +505,7 @@ class WeatherService {
           '&forecast_days=7'
           '&timezone=auto';
 
-      // Add models parameter if not using best match
+      // Add the models parameter if not using Auto
       if (modelParam != null) {
         urlString += '&models=$modelParam';
       }
@@ -695,7 +695,7 @@ class WeatherService {
           '&forecast_days=7'
           '&timezone=auto';
 
-      // Add models parameter if not using best match
+      // Add the models parameter if not using Auto
       if (modelParam != null) {
         urlString += '&models=$modelParam';
       }

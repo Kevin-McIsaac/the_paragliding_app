@@ -15,7 +15,7 @@ import '../../services/logging_service.dart';
 import '../../utils/preferences_helper.dart';
 import '../../utils/flyability_constants.dart';
 import '../widgets/week_summary_table.dart';
-import '../widgets/forecast_attribution_bar.dart';
+import '../widgets/common/forecast_summary_footer.dart';
 
 enum SiteSelectionMode {
   favorites,
@@ -756,7 +756,7 @@ class MultiSiteFlyabilityScreenState extends State<MultiSiteFlyabilityScreen> wi
                                   onDataChanged: widget.onDataChanged,
                                 ),
                                 const SizedBox(height: 8),
-                                ForecastAttributionBar(
+                                ForecastSummaryFooter(
                                   customAgeText: _formatOldestForecastAge(),
                                   isCustomStale: _hasStaleForecasts(),
                                   onRefresh: _loadData,

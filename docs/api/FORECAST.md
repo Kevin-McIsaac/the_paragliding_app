@@ -28,13 +28,13 @@ The BOM ACCESS (Australian Community Climate and Earth-System Simulator) model s
 
 ### Recommended Settings for Australia
 
-**Use "Best Match" model selection for Australian locations**
+**Use "Auto" model selection for Australian locations**
 
-When the app is set to "Best Match" (default), Open-Meteo automatically selects the most appropriate weather model for the location. This ensures optimal forecast accuracy while the BOM ACCESS model is temporarily unavailable.
+When the app is set to "Auto" (default), Open-Meteo automatically selects the most appropriate weather model for the location. This ensures optimal forecast accuracy while the BOM ACCESS model is temporarily unavailable.
 
 ## Available Weather Models in the App
 
-1. **Best Match** (`best_match`) - Automatic model selection for optimal accuracy
+1. **Auto** (`best_match`) - Automatic model selection for optimal accuracy
 2. **NOAA GFS** (`gfs_seamless`) - Global, best for North America, 13km resolution
 3. **DWD ICON** (`icon_seamless`) - Best for Europe, combines multiple resolutions
 4. **ECMWF IFS** (`ecmwf_ifs025`) - Widely regarded as most accurate globally
