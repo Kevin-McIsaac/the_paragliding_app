@@ -532,7 +532,7 @@ class MultiSiteFlyabilityScreenState extends State<MultiSiteFlyabilityScreen> wi
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Flyability Forecast'),
+        title: const Text('Forecast'),
       ),
       body: Column(
         children: [
@@ -746,18 +746,18 @@ class MultiSiteFlyabilityScreenState extends State<MultiSiteFlyabilityScreen> wi
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                ForecastAttributionBar(
-                                  customAgeText: _formatOldestForecastAge(),
-                                  isCustomStale: _hasStaleForecasts(),
-                                  onRefresh: _loadData,
-                                ),
-                                const SizedBox(height: 8),
                                 WeekSummaryTable(
                                   sites: _sites,
                                   windDataByDay: _prepareWeekData(),
                                   maxWindSpeed: _maxWindSpeed,
                                   cautionWindSpeed: _cautionWindSpeed,
                                   onDataChanged: widget.onDataChanged,
+                                ),
+                                const SizedBox(height: 8),
+                                ForecastAttributionBar(
+                                  customAgeText: _formatOldestForecastAge(),
+                                  isCustomStale: _hasStaleForecasts(),
+                                  onRefresh: _loadData,
                                 ),
                               ],
                             ),

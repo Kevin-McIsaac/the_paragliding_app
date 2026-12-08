@@ -2025,11 +2025,18 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: AppSearchField(
-          controller: _searchController,
-          focusNode: _searchFocusNode,
-          hintText: 'Search nearby sites...',
-          onChanged: _onSearchChanged,
+        title: const Text('Sites'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(54),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: AppSearchField(
+              controller: _searchController,
+              focusNode: _searchFocusNode,
+              hintText: 'Search sites...',
+              onChanged: _onSearchChanged,
+            ),
+          ),
         ),
         actions: [
           // Favorites PopupMenuButton

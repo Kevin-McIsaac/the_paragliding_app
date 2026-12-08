@@ -6,6 +6,7 @@ import '../../services/logging_service.dart';
 import '../widgets/common/app_error_state.dart';
 import '../widgets/common/app_empty_state.dart';
 import '../widgets/common/app_menu_button.dart';
+import '../widgets/common/date_range_filter_button.dart';
 
 class StatisticsScreen extends StatefulWidget {
   /// Optional callback to reload data after database changes.
@@ -13,10 +14,14 @@ class StatisticsScreen extends StatefulWidget {
   final VoidCallback? onDataChanged;
   final Future<void> Function()? onRefreshAllTabs;
 
+  /// Opens the Log Book so the empty state has a way forward.
+  final VoidCallback? onOpenLogBook;
+
   const StatisticsScreen({
     super.key,
     this.onDataChanged,
     this.onRefreshAllTabs,
+    this.onOpenLogBook,
   });
 
   @override
@@ -367,47 +372,15 @@ class StatisticsScreenState extends State<StatisticsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        title: const Text('Statistics'),
         actions: [
           // Date filter dropdown button
-          PopupMenuButton<String>(
+          DateRangeFilterButton(
+            selectedPreset: _selectedPreset,
+            selectedDateRange: _selectedDateRange,
             onSelected: _selectPreset,
-            icon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.calendar_today, size: 16),
-                const SizedBox(width: 4),
-                Text(
-                  _selectedPreset == 'custom' && _selectedDateRange != null
-                      ? _formatDateRange(_selectedDateRange)
-                      : _getPresetLabel(_selectedPreset),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                ),
-                const Icon(Icons.arrow_drop_down, size: 18),
-              ],
-            ),
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'all',
-                child: Text('All time'),
-              ),
-              const PopupMenuItem(
-                value: '12_months',
-                child: Text('Last 12 months'),
-              ),
-              const PopupMenuItem(
-                value: '6_months',
-                child: Text('Last 6 months'),
-              ),
-              const PopupMenuItem(
-                value: '3_months',
-                child: Text('Last 3 months'),
-              ),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                value: 'custom',
-                child: Text('Custom range...'),
-              ),
-            ],
+            presetLabel: _getPresetLabel,
+            formatRange: _formatDateRange,
           ),
           AppMenuButton(
             onDataChanged: _loadData,
@@ -438,7 +411,14 @@ class StatisticsScreenState extends State<StatisticsScreen> {
     }
 
     if (_yearlyStats.isEmpty && _wingStats.isEmpty && _siteStats.isEmpty) {
-      return AppEmptyState.statistics();
+      return AppEmptyState(
+        title: 'No flight data yet',
+        message: 'Statistics will appear once you log some flights',
+        icon: Icons.bar_chart,
+        onAction: widget.onOpenLogBook,
+        actionButtonText: 'View Log Book',
+        actionButtonIcon: Icons.flight,
+      );
     }
 
     return SingleChildScrollView(

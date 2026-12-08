@@ -837,6 +837,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
       // to wait in.
       body: SafeArea(
         top: false,
+        bottom: _isLanding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -875,8 +876,13 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
                         ? _buildWeatherTab(windDirections)
                         : _buildSiteGuidesTab()),
             ),
-            if (!_isLanding)
-              NavigationBar(
+          ],
+        ),
+      ),
+      bottomNavigationBar: !_isLanding
+          ? SafeArea(
+              top: false,
+              child: NavigationBar(
                 selectedIndex: _topTabIndex,
                 onDestinationSelected: (index) {
                   if (index == _topTabIndex) return;
@@ -895,9 +901,8 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
                   ),
                 ],
               ),
-          ],
-        ),
-      ),
+            )
+          : null,
     );
   }
 
@@ -1336,7 +1341,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
               // not publish which guide it took them from.
               Text(
                 _provenanceLine(source.provider),
-                style: TextStyle(fontSize: 12, color: Colors.grey[400]),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 16),
               _sourceDetailRow('Name', site.name),
@@ -1352,7 +1359,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
               Text(
                 'Conditions, hazards, access and landowner notes are published '
                 'by $fullName and are not carried in the app.',
-                style: TextStyle(fontSize: 12, color: Colors.grey[400]),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 12),
               if (url != null)
@@ -1410,10 +1419,17 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
               width: 90,
               child: Text(
                 label,
-                style: TextStyle(fontSize: 13, color: Colors.grey[400]),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-            Expanded(child: Text(value, style: const TextStyle(fontSize: 13))),
+            Expanded(
+              child: Text(
+                value,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
           ],
         ),
       );
@@ -2086,26 +2102,33 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
         children: [
           InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(4),
-            child: Container(
-              width: double.infinity,
-              height: 26,
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-              decoration: BoxDecoration(
-                color: background,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: Colors.black.withValues(alpha: 0.12)),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                  color: foreground,
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              height: 48,
+              child: Center(
+                child: Container(
+                  width: double.infinity,
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: background,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                      color: foreground,
+                    ),
+                  ),
                 ),
               ),
             ),

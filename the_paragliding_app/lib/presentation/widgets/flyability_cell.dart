@@ -86,7 +86,7 @@ class FlyabilityCellWidget extends StatelessWidget {
                     ? '${windData.speedKmh.round()}-${windData.gustsKmh!.round()}'
                     : '${windData.speedKmh.round()}',
                 style: const TextStyle(
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: FontWeight.bold,
                   height: 1.0,
                   color: Colors.white,

@@ -111,30 +111,53 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Table with fixed first column
-        FixedColumnTable(
-          firstColumnWidth: FlyabilityConstants.siteColumnWidth,
-          fullTable: Table(
-            defaultColumnWidth: const FixedColumnWidth(48.0), // Week summary uses larger cells
-            columnWidths: const {
-              0: FixedColumnWidth(FlyabilityConstants.siteColumnWidth),
-            },
-            border: tableBorder,
-            children: [
-              _buildHeaderRow(context),
-              ...widget.sites.map((site) => _buildSiteRow(context, site)),
-            ],
-          ),
-          firstColumnTable: Table(
-            columnWidths: const {
-              0: FixedColumnWidth(FlyabilityConstants.siteColumnWidth),
-            },
-            border: tableBorder,
-            children: [
-              _buildHeaderRowFirstColumnOnly(context),
-              ...widget.sites.map((site) => _buildSiteRowFirstColumnOnly(context, site)),
-            ],
-          ),
+        // Table with fixed first column. The day width follows the screen so
+        // all seven days fit a phone. A narrow screen scrolls the table.
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const minDayWidth = 36.0;
+            final available = constraints.maxWidth;
+            final dayWidth = ((available -
+                        FlyabilityConstants.siteColumnWidth) /
+                    7)
+                .clamp(minDayWidth, 48.0)
+                .toDouble();
+            final needed =
+                FlyabilityConstants.siteColumnWidth + 7 * minDayWidth;
+
+            final table = FixedColumnTable(
+              firstColumnWidth: FlyabilityConstants.siteColumnWidth,
+              fullTable: Table(
+                defaultColumnWidth: FixedColumnWidth(dayWidth),
+                columnWidths: const {
+                  0: FixedColumnWidth(FlyabilityConstants.siteColumnWidth),
+                },
+                border: tableBorder,
+                children: [
+                  _buildHeaderRow(context),
+                  ...widget.sites.map((site) => _buildSiteRow(context, site)),
+                ],
+              ),
+              firstColumnTable: Table(
+                columnWidths: const {
+                  0: FixedColumnWidth(FlyabilityConstants.siteColumnWidth),
+                },
+                border: tableBorder,
+                children: [
+                  _buildHeaderRowFirstColumnOnly(context),
+                  ...widget.sites.map(
+                    (site) => _buildSiteRowFirstColumnOnly(context, site),
+                  ),
+                ],
+              ),
+            );
+
+            if (available >= needed) return table;
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(width: needed, child: table),
+            );
+          },
         ),
 
         // Legend
