@@ -99,7 +99,7 @@ class SiteForecastTable extends StatelessWidget {
 
   Widget _buildHeaderCell(String text, {bool isFirst = false}) {
     return Container(
-      height: FlyabilityConstants.cellSize,
+      height: FlyabilityConstants.headerHeight,
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 2.0),
       child: Text(
@@ -119,7 +119,7 @@ class SiteForecastTable extends StatelessWidget {
     return InkWell(
       onTap: onDayTap == null ? null : () => onDayTap!(dayIndex),
       child: Container(
-        height: FlyabilityConstants.cellSize,
+        height: FlyabilityConstants.headerHeight,
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 2.0),
         child: Column(
@@ -131,14 +131,14 @@ class SiteForecastTable extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: FontWeight.w500,
               ),
             ),
             Text(
               _dayNumber(date),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 9, color: Colors.grey),
+              style: const TextStyle(fontSize: 10, color: Colors.grey),
             ),
           ],
         ),

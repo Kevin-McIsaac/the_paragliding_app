@@ -5,6 +5,7 @@ import '../../data/models/wind_forecast.dart';
 import '../../data/models/weather_model.dart';
 import '../../utils/flyability_constants.dart';
 import 'multi_model_forecast_table.dart';
+import 'common/flyability_legend.dart';
 
 /// One day's model table, shown in a day tab on the site page.
 ///
@@ -103,6 +104,9 @@ class ModelForecastDayView extends StatelessWidget {
             selectedHourIndex: selectedHourIndex,
             onCellTap: onCellTap,
           ),
+        const FlyabilityLegend(
+          padding: EdgeInsets.symmetric(vertical: 8),
+        ),
         const SizedBox(height: 8),
         _buildModelSelector(context),
       ],
@@ -124,59 +128,67 @@ class ModelForecastDayView extends StatelessWidget {
               message: isLastSelected
                   ? 'At least one model must be selected'
                   : '${model.displayName}\n${model.description}',
-              child: InkWell(
-                onTap: isLastSelected ? null : () => onToggleModel(model),
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  height: 18,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? Theme.of(context).colorScheme.primaryContainer
-                        : Theme.of(context).colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.3),
+              child: SizedBox(
+                height: 44,
+                child: Center(
+                  child: InkWell(
+                    onTap: isLastSelected ? null : () => onToggleModel(model),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isSelected
-                          ? Theme.of(context).colorScheme.primary
-                          : Colors.transparent,
-                      width: 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (isSelected)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 2.0),
-                          child: Icon(
-                            Icons.check,
-                            size: 10,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onPrimaryContainer,
-                          ),
-                        ),
-                      Text(
-                        model.abbrev,
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                    child: Container(
+                      height: 30,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest
+                                  .withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
                           color: isSelected
-                              ? Theme.of(
-                                  context,
-                                ).colorScheme.onPrimaryContainer
-                              : Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: 0.7),
+                              ? Theme.of(context).colorScheme.primary
+                              : Colors.transparent,
+                          width: 1,
                         ),
                       ),
-                    ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isSelected)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 2.0),
+                              child: Icon(
+                                Icons.check,
+                                size: 14,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimaryContainer,
+                              ),
+                            ),
+                          Text(
+                            model.abbrev,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: isSelected
+                                  ? Theme.of(context)
+                                        .colorScheme
+                                        .onPrimaryContainer
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

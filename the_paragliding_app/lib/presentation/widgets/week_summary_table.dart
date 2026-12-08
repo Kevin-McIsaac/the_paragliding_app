@@ -6,6 +6,7 @@ import '../../services/logging_service.dart';
 import '../../utils/flyability_helper.dart';
 import '../../utils/flyability_constants.dart';
 import '../screens/site_details_screen.dart';
+import 'common/flyability_legend.dart';
 import 'multi_site_flyability_table.dart';
 import 'fixed_column_table.dart';
 
@@ -111,62 +112,57 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Table with fixed first column
-        FixedColumnTable(
-          firstColumnWidth: FlyabilityConstants.siteColumnWidth,
-          fullTable: Table(
-            defaultColumnWidth: const FixedColumnWidth(48.0), // Week summary uses larger cells
-            columnWidths: const {
-              0: FixedColumnWidth(FlyabilityConstants.siteColumnWidth),
-            },
-            border: tableBorder,
-            children: [
-              _buildHeaderRow(context),
-              ...widget.sites.map((site) => _buildSiteRow(context, site)),
-            ],
-          ),
-          firstColumnTable: Table(
-            columnWidths: const {
-              0: FixedColumnWidth(FlyabilityConstants.siteColumnWidth),
-            },
-            border: tableBorder,
-            children: [
-              _buildHeaderRowFirstColumnOnly(context),
-              ...widget.sites.map((site) => _buildSiteRowFirstColumnOnly(context, site)),
-            ],
-          ),
+        // Table with fixed first column. The day width follows the screen so
+        // all seven days fit a phone. A narrow screen scrolls the table.
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const minDayWidth = 36.0;
+            final available = constraints.maxWidth;
+            final dayWidth = ((available -
+                        FlyabilityConstants.siteColumnWidth) /
+                    7)
+                .clamp(minDayWidth, 48.0)
+                .toDouble();
+            final needed =
+                FlyabilityConstants.siteColumnWidth + 7 * minDayWidth;
+
+            final table = FixedColumnTable(
+              firstColumnWidth: FlyabilityConstants.siteColumnWidth,
+              fullTable: Table(
+                defaultColumnWidth: FixedColumnWidth(dayWidth),
+                columnWidths: const {
+                  0: FixedColumnWidth(FlyabilityConstants.siteColumnWidth),
+                },
+                border: tableBorder,
+                children: [
+                  _buildHeaderRow(context),
+                  ...widget.sites.map((site) => _buildSiteRow(context, site)),
+                ],
+              ),
+              firstColumnTable: Table(
+                columnWidths: const {
+                  0: FixedColumnWidth(FlyabilityConstants.siteColumnWidth),
+                },
+                border: tableBorder,
+                children: [
+                  _buildHeaderRowFirstColumnOnly(context),
+                  ...widget.sites.map(
+                    (site) => _buildSiteRowFirstColumnOnly(context, site),
+                  ),
+                ],
+              ),
+            );
+
+            if (available >= needed) return table;
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(width: needed, child: table),
+            );
+          },
         ),
 
         // Legend
-        Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            children: [
-              _buildLegendItem(
-                FlyabilityHelper.getColorForLevel(FlyabilityLevel.safe),
-                'Flyable',
-                '2+ consecutive green hours',
-              ),
-              _buildLegendItem(
-                FlyabilityHelper.getColorForLevel(FlyabilityLevel.caution),
-                'Caution',
-                '2+ consecutive orange or green+orange pair',
-              ),
-              _buildLegendItem(
-                FlyabilityHelper.getColorForLevel(FlyabilityLevel.unsafe),
-                'Not Flyable',
-                'unsafe conditions',
-              ),
-              _buildLegendItem(
-                FlyabilityHelper.getColorForLevel(FlyabilityLevel.unknown),
-                'Unknown',
-                'scattered/insufficient data',
-              ),
-            ],
-          ),
-        ),
+        const FlyabilityLegend(),
 
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -405,7 +401,10 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
     required List<WindData?> hourlyData,
   }) {
     // Calculate daily summary (peak hours: 10am-4pm, indices 3-9 in 7am-7pm range)
-    final peakHours = hourlyData.sublist(3, 10); // 10am (index 3) to 4pm (index 9)
+    final peakHours = hourlyData.sublist(
+      FlyabilityConstants.peakStartIndex,
+      FlyabilityConstants.peakEndIndex + 1,
+    ); // 10am to 4pm
 
     final flyabilityLevel = _calculateDailySummary(
       peakHours: peakHours,
@@ -496,27 +495,4 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
     return false;
   }
 
-  Widget _buildLegendItem(Color color, String label, String tooltip) {
-    return Tooltip(
-      message: tooltip,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 16,
-            height: 16,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11),
-          ),
-        ],
-      ),
-    );
-  }
 }

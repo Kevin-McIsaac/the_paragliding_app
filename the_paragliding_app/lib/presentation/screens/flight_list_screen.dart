@@ -9,6 +9,7 @@ import '../widgets/common/app_error_state.dart';
 import '../widgets/common/app_empty_state.dart';
 import '../widgets/common/app_loading_skeleton.dart';
 import '../widgets/common/app_menu_button.dart';
+import '../widgets/common/date_range_filter_button.dart';
 import 'igc_import_screen.dart';
 import 'flight_detail_screen.dart';
 import '../widgets/common/app_search_field.dart';
@@ -342,52 +343,26 @@ class FlightListScreenState extends State<FlightListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: AppSearchField(
-          controller: _searchController,
-          hintText: 'Search site name...',
-          onChanged: _onSearchChanged,
+        title: const Text('Log Book'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(54),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: AppSearchField(
+              controller: _searchController,
+              hintText: 'Search flights...',
+              onChanged: _onSearchChanged,
+            ),
+          ),
         ),
         actions: [
           // Date filter dropdown button
-          PopupMenuButton<String>(
+          DateRangeFilterButton(
+            selectedPreset: _selectedPreset,
+            selectedDateRange: _selectedDateRange,
             onSelected: _selectPreset,
-            icon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.calendar_today, size: 16),
-                const SizedBox(width: 4),
-                Text(
-                  _selectedPreset == 'custom' && _selectedDateRange != null
-                      ? _formatDateRange(_selectedDateRange)
-                      : _getPresetLabel(_selectedPreset),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                ),
-                const Icon(Icons.arrow_drop_down, size: 18),
-              ],
-            ),
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'all',
-                child: Text('All time'),
-              ),
-              const PopupMenuItem(
-                value: '12_months',
-                child: Text('Last 12 months'),
-              ),
-              const PopupMenuItem(
-                value: '6_months',
-                child: Text('Last 6 months'),
-              ),
-              const PopupMenuItem(
-                value: '3_months',
-                child: Text('Last 3 months'),
-              ),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                value: 'custom',
-                child: Text('Custom range...'),
-              ),
-            ],
+            presetLabel: _getPresetLabel,
+            formatRange: _formatDateRange,
           ),
           AppMenuButton(
             onDataChanged: _loadData,

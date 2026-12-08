@@ -169,6 +169,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           _buildTab(3, () => StatisticsScreen(
             key: _statisticsKey,
             onDataChanged: _handleDataChanged,
+            onOpenLogBook: () => _onDestinationSelected(2),
             onRefreshAllTabs: refreshAllTabs,
           )),
         ],

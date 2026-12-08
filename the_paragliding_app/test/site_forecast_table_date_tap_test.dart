@@ -30,7 +30,7 @@ void main() {
 
   /// One day of hourly data with a value only at [hourIndex].
   Map<int, List<WindData?>> oneCell(int hourIndex) {
-    final hourly = List<WindData?>.filled(13, null);
+    final hourly = List<WindData?>.filled(9, null);
     hourly[hourIndex] = WindData(
       speedKmh: 12,
       directionDegrees: 270,
@@ -69,7 +69,7 @@ void main() {
     // The hour is the row label, so each date is a single column header.
     // One plain table, so each label appears once.
     expect(find.text('Time'), findsOneWidget);
-    expect(find.text('7h'), findsOneWidget);
+    expect(find.text('9h'), findsOneWidget);
     expect(find.text(weekday(0)), findsOneWidget);
     expect(find.text(dayNumber(0)), findsOneWidget);
 
@@ -86,15 +86,15 @@ void main() {
     await tester.pumpWidget(
       harness(
         onCellTap: (dayIndex, hourIndex) => taps.add((dayIndex, hourIndex)),
-        windDataByDay: oneCell(5),
+        windDataByDay: oneCell(0),
       ),
     );
 
-    // One filled cell, so the first flyability cell is 12:00 today.
+    // One filled cell, so the first flyability cell is 09:00 today.
     await tester.tap(find.byType(FlyabilityCellWidget).first);
     await tester.pump();
 
-    expect(taps, [(0, 5)]);
+    expect(taps, [(0, 0)]);
   });
 
   testWidgets('without a callback the dates are inert', (tester) async {
@@ -110,7 +110,7 @@ void main() {
   });
 
   testWidgets('without a callback the filled cells are inert', (tester) async {
-    await tester.pumpWidget(harness(windDataByDay: oneCell(5)));
+    await tester.pumpWidget(harness(windDataByDay: oneCell(0)));
 
     expect(
       find.ancestor(

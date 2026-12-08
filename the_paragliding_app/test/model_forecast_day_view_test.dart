@@ -76,7 +76,7 @@ void main() {
   testWidgets('shows one cell per model per hour', (tester) async {
     await tester.pumpWidget(harness());
 
-    expect(find.byType(FlyabilityCellWidget), findsNWidgets(26));
+    expect(find.byType(FlyabilityCellWidget), findsNWidgets(18));
   });
 
   testWidgets('a cell tap reports the model and hour', (tester) async {
@@ -85,11 +85,11 @@ void main() {
       harness(onCellTap: (model, hour) => taps.add((model, hour))),
     );
 
-    // '23-28' is the GFS cell at 12:00: 23 km/h with 28 km/h gusts.
+    // '23-28' is the GFS cell at 12:00, index 3 of the 09:00-17:00 table.
     await tester.tap(find.text('23-28'));
     await tester.pump();
 
-    expect(taps, [(WeatherModel.gfsSeamless, 5)]);
+    expect(taps, [(WeatherModel.gfsSeamless, 3)]);
   });
 
   testWidgets('a chip calls the shared toggle', (tester) async {

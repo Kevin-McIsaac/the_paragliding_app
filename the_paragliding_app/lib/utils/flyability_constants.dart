@@ -3,7 +3,7 @@ import '../data/models/paragliding_site.dart';
 /// Shared constants and utilities for flyability forecast tables
 class FlyabilityConstants {
   // Table display constants
-  static const double cellSize = 36.0;
+  static const double cellSize = 32.0;
   static const double siteColumnWidth = 120.0;
   static const double headerHeight = 36.0;
 
@@ -19,13 +19,13 @@ class FlyabilityConstants {
       timeColumnWidth + dataColumns * dataColumnWidth;
 
   // Time range constants
-  static const int startHour = 7;  // 7am
-  static const int endHour = 19;   // 7pm
-  static const int hoursToShow = 13; // 7am to 7pm inclusive
+  static const int startHour = 9;  // 9am
+  static const int endHour = 17;   // 5pm
+  static const int hoursToShow = 9; // 9am to 5pm inclusive
 
   // Peak hours for daily summary (10am-4pm)
-  static const int peakStartIndex = 3;  // 10am is index 3 (7am + 3 hours)
-  static const int peakEndIndex = 9;    // 4pm is index 9 (7am + 9 hours)
+  static const int peakStartIndex = 1;  // 10am is index 1 (9am + 1 hour)
+  static const int peakEndIndex = 7;    // 4pm is index 7 (9am + 7 hours)
 }
 
 /// Generate a unique key for a site based on its coordinates
