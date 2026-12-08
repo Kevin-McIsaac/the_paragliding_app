@@ -55,7 +55,17 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
 
   /// Minimum interval between API requests: 30/minute ≈ 2s, with margin.
   /// Applied once per batch of readings, not once per station.
-  static const Duration _minRequestInterval = Duration(milliseconds: 2050);
+  static const Duration _defaultMinRequestInterval =
+      Duration(milliseconds: 2050);
+
+  /// The throttle interval in use. Tests set it to [Duration.zero] through
+  /// [minRequestIntervalForTest]: a test that drives several batches otherwise
+  /// spends seconds asleep on the real 30/minute limit.
+  Duration _minRequestInterval = _defaultMinRequestInterval;
+
+  @visibleForTesting
+  set minRequestIntervalForTest(Duration interval) =>
+      _minRequestInterval = interval;
 
   /// Readings in flight at once. Serial calls paid [_minRequestInterval] each in
   /// throttle alone, which is what made a 10-station viewport take ~27s; ten
@@ -578,6 +588,12 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
     discovered.clear();
     _cacheLoadFuture = null;
   }
+
+  /// Completes when every queued background pass has finished. Test-only:
+  /// production callers never wait on the queue. Awaiting this lets a test
+  /// prove "no further batch ran" without sleeping out a throttle slot.
+  @visibleForTesting
+  Future<void> get passQueueForTest => _fetchQueue ?? Future.value();
 
   @override
   Map<String, dynamic> getCacheStats() {

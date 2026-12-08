@@ -12,18 +12,37 @@ sandbox's read-only `$HOME` breaks its config writes. The export is in the globa
 **`flutter-dev`** skill; run it before any command below.
 
 ```bash
+bin/test.sh changed                          # tests the working-tree change touches
+bin/test.sh test/specific_test.dart          # one file - seconds
+bin/test.sh                                  # all tests, slowest first
+
 flutter analyze                              # run after complex, multi-file changes
 flutter analyze --write=analyzer.log         # ... and save it to a file
-flutter test                                 # all tests
-flutter test test/specific_test.dart         # one file
+flutter test test/specific_test.dart         # one file, without the ordering
 flutter test test/services/                  # one directory
 flutter test <file> --plain-name "group"     # one group - seconds, not ~100s
 flutter test --tags network --run-skipped    # live-API tests, skipped by default
 ```
 
-Run these from `the_paragliding_app/` (the app subdirectory), not the repo root. A
-root-level run silently analyzes/builds the wrong tree — it once reported "39645
-issues" from build artifacts (2026-09-05).
+`bin/test.sh` runs from the repo root or from anywhere under the checkout, and is the
+fast way to run the suite. A plain `flutter test` starts files in alphabetical order, so
+the slowest files start last and set the wall clock. The script starts them first and
+uses twice the core count for workers. Measured on 8 cores on 2026-12-09: ~95s for a
+plain run, ~68s through the script. The order comes from the previous run, cached in
+`the_paragliding_app/.dart_tool/test-timings.txt`.
+
+`bin/test.sh changed` maps each changed `lib/` file to the test files that import it. It
+finds direct imports only, so treat it as the inner loop, not as proof before a commit.
+It falls back to the full suite when nothing maps, or when `pubspec.yaml` or `assets/`
+changed.
+
+Both modes pass `--no-pub` and run `flutter pub get` only when the manifest is newer
+than `.dart_tool/package_config.json`.
+
+`bin/test.sh` runs from anywhere under the checkout. Run the bare `flutter test` and
+`flutter analyze` commands from `the_paragliding_app/` (the app subdirectory), not the
+repo root. A root-level run silently analyzes/builds the wrong tree — it once reported
+"39645 issues" from build artifacts (2026-09-05).
 
 Iterate on a group, run the file before committing the change, run everything before
 pushing.
@@ -69,7 +88,13 @@ genhtml coverage/lcov.info -o coverage/html/
 It used to fail about 1 run in 3, so this file used to say to always pass
 `--concurrency=1`. Issue #280 fixed the underlying test problems; measured over 16
 consecutive runs on an 8-core dev box, parallel is now 0/16 failures and the fastest of
-the three modes (mean 46s, vs 60s serial, vs 81s serial before the fix).
+the three modes (mean 46s at the time, vs 60s serial, vs 81s serial before the fix). The
+suite has grown since: plain parallel measured ~95s on 2026-12-09.
+
+For the inner loop, prefer `bin/test.sh`. It also oversubscribes: the default worker
+count is the core count, and the compile step leaves cores idle, so `-j 2x cores` and a
+slowest-first order measured ~68s against ~95s for a plain run (2026-12-09, 8 cores, 71
+test files). Keep `bin/test.sh changed` for edit-test cycles.
 
 **CI still passes `--concurrency=1`** (`.github/workflows/ci.yml`). That is deliberate
 and not stale: parallel was only verified on an 8-core dev machine, and hosted runners
