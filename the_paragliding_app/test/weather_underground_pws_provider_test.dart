@@ -695,12 +695,14 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       provider = WeatherUndergroundPwsProvider.instance;
       provider.apiKeyForTest = 'test-key';
+      // Let a pass left over from an earlier test finish, deterministically. It
+      // would otherwise persist (and so prune) mid-test and re-discover the
+      // station this test means to revive - which reads as a pass for the wrong
+      // reason. The throttle interval is removed, so this costs milliseconds
+      // rather than one 2.05s rate-limit slot.
+      provider.minRequestIntervalForTest = Duration.zero;
+      await provider.passQueueForTest;
       provider.clearCacheForTest();
-      await Future<void>.delayed(Duration.zero);
-      // Let a pass left over from an earlier test finish its throttle. It would
-      // otherwise persist (and so prune) mid-test and re-discover the station
-      // this test means to revive - which reads as a pass for the wrong reason.
-      await Future<void>.delayed(const Duration(milliseconds: 2200));
       provider.resetInMemoryCacheForTest();
     });
 
@@ -724,12 +726,9 @@ void main() {
         ),
       );
       await provider.fetchStations(bounds);
-      // The background pass is fire-and-forget, so wait for the probe to land
-      // rather than guessing a delay.
-      final deadline = DateTime.now().add(const Duration(seconds: 2));
-      while (original.isStale && DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
+      // The background pass is fire-and-forget, so await it rather than guessing
+      // a delay.
+      await provider.passQueueForTest;
 
       // Assert on the entry the pass already had. Asserting on the map instead
       // would also pass when the station is pruned and re-discovered as a new
@@ -775,11 +774,7 @@ void main() {
       });
 
       await provider.fetchStations(bounds);
-      final deadline = DateTime.now().add(const Duration(seconds: 2));
-      while (anchor.readingFetchedAt == null &&
-          DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
+      await provider.passQueueForTest;
 
       expect(anchor.readingFetchedAt, isNotNull, reason: 'the reading ran');
       expect(
@@ -841,10 +836,11 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       provider = WeatherUndergroundPwsProvider.instance;
       provider.apiKeyForTest = 'test-key';
+      // Let any pass left over from an earlier test finish before this one
+      // starts, without paying its throttle slot.
+      provider.minRequestIntervalForTest = Duration.zero;
+      await provider.passQueueForTest;
       provider.clearCacheForTest();
-      await Future<void>.delayed(Duration.zero);
-      // Let any pass left over from an earlier test clear its throttle.
-      await Future<void>.delayed(const Duration(milliseconds: 2200));
       provider.resetInMemoryCacheForTest();
     });
 
@@ -876,10 +872,9 @@ void main() {
       });
 
       await provider.fetchStations(bounds);
-      final deadline = DateTime.now().add(const Duration(seconds: 20));
-      while (requests < 10 && DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
+      // Awaiting the pass proves the batch loop finished - there is no need to
+      // poll for the request count.
+      await provider.passQueueForTest;
 
       expect(requests, 10, reason: 'every station in view gets its reading');
       expect(peakInFlight, greaterThan(1), reason: 'requests overlap');
@@ -909,13 +904,10 @@ void main() {
       });
 
       await provider.fetchStations(bounds);
-      final deadline = DateTime.now().add(const Duration(seconds: 10));
-      while (requests < 4 && DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-      // Long enough that a pass which did NOT yield would have started its next
-      // batch (it waits one throttle slot before doing so).
-      await Future<void>.delayed(const Duration(milliseconds: 2500));
+      // Awaiting the queue proves the superseded pass has finished, and so
+      // counted every request it was ever going to make. A pass that did not
+      // yield would have run its next batch before this returned.
+      await provider.passQueueForTest;
 
       expect(
         requests,
@@ -950,9 +942,11 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       provider = WeatherUndergroundPwsProvider.instance;
       provider.apiKeyForTest = 'test-key';
+      // Let any pass left over from an earlier test finish before this one
+      // starts, without paying its throttle slot.
+      provider.minRequestIntervalForTest = Duration.zero;
+      await provider.passQueueForTest;
       provider.clearCacheForTest();
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(const Duration(milliseconds: 2200));
       provider.resetInMemoryCacheForTest();
     });
 
@@ -983,12 +977,9 @@ void main() {
         },
       );
 
-      final deadline = DateTime.now().add(const Duration(seconds: 20));
-      while (terminal.isEmpty && DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-      // Long enough for a would-be extra push to arrive (one throttle slot).
-      await Future<void>.delayed(const Duration(milliseconds: 2600));
+      // Awaiting the pass proves the terminal push was the last one: anything
+      // that would have arrived after it has already been delivered.
+      await provider.passQueueForTest;
 
       expect(terminal.length, 10, reason: 'the terminal push carries the view');
       final sent = [for (final d in deltas) ...d];
