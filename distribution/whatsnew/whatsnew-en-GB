@@ -1,9 +1,12 @@
-• Tap a forecast cell or date to open the model forecast window. It
-  shows the wind rose, the conditions and the hourly forecast for every
-  weather model, all on one screen.
+• The site Forecast page now shows Week and day tables together. Tap
+  a cell or date to open that day's model comparison.
 
-• Hover cards on forecast cells are gone. Tap a cell to read its
-  conditions.
+• The wind rose, conditions and selected time stay in sync across the
+  Week and day views.
 
-• Weather model columns keep a fixed order, and the Auto tooltip now
-  says that Open-Meteo picks the best model for the location.
+• Site Guides are grouped under their own tab.
+
+• Tables are shorter, with a flyability legend. The attribution names
+  the model you selected, such as Open-Meteo GFS.
+
+• Statistics has summary cards and a date-range menu.
