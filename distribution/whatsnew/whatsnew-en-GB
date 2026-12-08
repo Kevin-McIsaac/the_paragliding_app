@@ -1,12 +1,7 @@
-• The site Forecast page now shows Week and day tables together. Tap
-  a cell or date to open that day's model comparison.
+• Model names now include their region, such as ECMWF IFS (Europe).
 
-• The wind rose, conditions and selected time stay in sync across the
-  Week and day views.
+• The forecast age now reads Updated 48m, so long model names stay
+  on one line.
 
-• Site Guides are grouped under their own tab.
-
-• Tables are shorter, with a flyability legend. The attribution names
-  the model you selected, such as Open-Meteo GFS.
-
-• Statistics has summary cards and a date-range menu.
+• The refresh icon on the forecast attribution now reloads both the
+  best-match forecast and the model forecasts.
