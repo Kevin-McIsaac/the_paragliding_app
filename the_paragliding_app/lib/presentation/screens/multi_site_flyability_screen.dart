@@ -256,20 +256,10 @@ class MultiSiteFlyabilityScreenState extends State<MultiSiteFlyabilityScreen> wi
 
     final age = DateTime.now().difference(oldestFetchTime);
 
-    if (age.inMinutes < 1) {
-      return 'just now';
-    } else if (age.inMinutes < 60) {
-      final minutes = age.inMinutes;
-      return '$minutes minute${minutes == 1 ? '' : 's'} ago';
-    } else {
-      final hours = age.inHours;
-      final minutes = age.inMinutes % 60;
-      if (minutes == 0) {
-        return '$hours hour${hours == 1 ? '' : 's'} ago';
-      } else {
-        return '$hours hour${hours == 1 ? '' : 's'}, $minutes min ago';
-      }
-    }
+    if (age.inMinutes < 1) return 'now';
+    if (age.inMinutes < 60) return '${age.inMinutes}m';
+    if (age.inHours < 24) return '${age.inHours}h';
+    return '${age.inDays}d';
   }
 
   /// Check if any forecast is stale (>2 hours old)

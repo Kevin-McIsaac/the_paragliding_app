@@ -1946,9 +1946,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
       footer: ForecastSummaryFooter(
         model: _selection.model,
         forecast: _modelForecasts?[_selection.model] ?? _windForecast,
-        onRefresh: () {
-          _loadWindForecast();
-        },
+        onRefresh: _refreshForecastSources,
       ),
     );
   }
@@ -2153,6 +2151,12 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
     );
   }
 
+  /// Refresh the best-match and model forecasts together.
+  Future<void> _refreshForecastSources() async {
+    await _loadWindForecast();
+    await _loadModelData();
+  }
+
   Widget _buildWeatherTab(List<String> windDirections) {
     // Handle loading and error states first
     if (_isLoadingForecast) {
@@ -2169,10 +2173,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
     // The ConstrainedBox(maxHeight: 390) that used to be here neither scrolled
     // nor clipped: one extra row and it painted overflow stripes.
     return RefreshIndicator(
-      onRefresh: () async {
-        await _loadWindForecast();
-        await _loadModelData();
-      },
+      onRefresh: _refreshForecastSources,
       child: _scrollableTab(
         'forecast',
         Padding(
@@ -2188,9 +2189,7 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
                 ForecastSummaryFooter(
                   model: _selection.model,
                   forecast: _modelForecasts?[_selection.model] ?? _windForecast,
-                  onRefresh: () {
-                    _loadWindForecast();
-                  },
+                  onRefresh: _refreshForecastSources,
                 ),
               ] else
                 _buildDayView(_forecastDayIndex - 1, windDirections),
