@@ -37,8 +37,8 @@ When the app is set to "Auto" (default), Open-Meteo automatically selects the mo
 1. **Auto** (`best_match`) - Automatic model selection for optimal accuracy
 2. **NOAA GFS** (`gfs_seamless`) - Global, best for North America, 13km resolution
 3. **DWD ICON** (`icon_seamless`) - Best for Europe, combines multiple resolutions
-4. **ECMWF IFS** (`ecmwf_ifs025`) - Widely regarded as most accurate globally
-5. **Météo-France** (`meteofrance_seamless`) - Excellent for France/Western Europe
+4. **ECMWF IFS (Europe)** (`ecmwf_ifs025`) - Widely regarded as most accurate globally
+5. **Météo-France (France)** (`meteofrance_seamless`) - Excellent for France/Western Europe
 6. **JMA** (`jma_seamless`) - Best for East Asia/Japan
 7. **GEM** (`gem_seamless`) - Best for Canada
 

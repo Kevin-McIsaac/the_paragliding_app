@@ -4,8 +4,8 @@ enum WeatherModel {
   bestMatch('best_match', 'Auto', 'Auto', 'Open-Meteo automatically selects the model it expects to be best for this location.'),
   gfsSeamless('gfs_seamless', 'NOAA GFS (USA)', 'GFS', 'Global, best for North America, 13km resolution, extends to 16 days'),
   iconSeamless('icon_seamless', 'DWD ICON (Germany)', 'ICON', 'Combines ICON-D2 (2km), ICON-EU (7km), and ICON Global, best for Europe'),
-  ecmwfIfs025('ecmwf_ifs025', 'ECMWF IFS', 'ECMWF', 'Widely regarded as most accurate globally for medium-range forecasts (~25km)'),
-  meteofranceSeamless('meteofrance_seamless', 'Météo-France', 'MF', 'Combines AROME (1.5km) and ARPEGE models, excellent for France/Western Europe'),
+  ecmwfIfs025('ecmwf_ifs025', 'ECMWF IFS (Europe)', 'ECMWF', 'Widely regarded as most accurate globally for medium-range forecasts (~25km)'),
+  meteofranceSeamless('meteofrance_seamless', 'Météo-France (France)', 'MF', 'Combines AROME (1.5km) and ARPEGE models, excellent for France/Western Europe'),
   jmaSeamless('jma_seamless', 'JMA (Japan)', 'JMA', 'Japan Meteorological Agency - Best for East Asia/Japan'),
   gemSeamless('gem_seamless', 'GEM (Canada)', 'GEM', 'Canadian model - Best for Canada');
 
