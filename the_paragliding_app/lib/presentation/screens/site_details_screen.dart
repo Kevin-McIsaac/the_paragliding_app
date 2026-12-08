@@ -25,6 +25,7 @@ import '../widgets/windsock_marker.dart';
 import '../widgets/site_forecast_table.dart';
 import '../widgets/forecast_attribution_bar.dart';
 import '../widgets/model_forecast_day_view.dart';
+import '../widgets/common/flyability_legend.dart';
 
 /// How far a launch stands above its landing area, in whole metres.
 ///
@@ -267,9 +268,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
   static const double _headerSymbolSize = 72.0;
 
   // Forecast table constants
-  static const int _startHour = 7;
-  static const int _endHour = 19;
-  static const int _hoursToShow = 13; // 7am to 7pm inclusive
+  static const int _startHour = 9;
+  static const int _endHour = 17;
+  static const int _hoursToShow = 9; // 9am to 5pm inclusive
 
   @override
   void initState() {
@@ -2178,7 +2179,9 @@ class SiteDetailsScreenState extends State<SiteDetailsScreen> {
               const SizedBox(height: 8),
               if (_forecastDayIndex == 0) ...[
                 _build7DayForecastTable(windDirections),
-                const SizedBox(height: 8),
+                const FlyabilityLegend(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                ),
                 ForecastAttributionBar(
                   forecast: _windForecast,
                   onRefresh: () {

@@ -6,7 +6,8 @@
 - **ALL flight data** must go through `FlightTrackLoader.loadFlightTrack()`
 - **All track data is zero-based and trimmed** when received from FlightTrackLoader
 - **ALWAYS Use free maps in development. Test on Linux desktop by default; emulator/device only for 3D**
-- **ALWAYS Run `flutter analyze` and fix errors after complex, multi-file changes**
+- **Hot reload first**: verify each change in the running app. Do not stop to run analyze or tests after every edit.
+- **Run `flutter analyze` and the relevant tests before you commit**: fix the failures first.
 
 ## 🚀 Running the app
 
@@ -31,6 +32,8 @@ environment export and the generic analyze/test discipline are in the global
 **`flutter-dev`** skill; how to decide whether a result actually proves anything is
 **`verification`**. Do not duplicate any of them here.
 
+- **When to run them**: verify behaviour with hot reload. Run `flutter analyze` and the
+  relevant tests immediately before a commit, not after every edit.
 - `kill "$(cat dev_data/flutter.pid)"` to stop a running app.
 
 ## 🤖 Agent environment facts (read before running anything)
@@ -260,8 +263,8 @@ checkout. Run ref-moving git commands in a worktree.
 
 ### Standard Development Process
 
-Follow the `run-app` loop: start, code, hot reload, read the log, then run
-`flutter analyze`.
+Follow the `run-app` loop: start, code, hot reload, read the log. Run `flutter analyze`
+and the tests when you are ready to commit.
 
 ### Releasing
 

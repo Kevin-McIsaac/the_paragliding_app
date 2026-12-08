@@ -7,7 +7,7 @@ import '../../data/models/weather_model.dart';
 class ForecastSelection {
   final DateTime date;
 
-  /// 0 is 07:00 and 12 is 19:00.
+  /// 0 is 09:00 and 8 is 17:00.
   final int hourIndex;
 
   final WeatherModel model;
@@ -22,7 +22,7 @@ class ForecastSelection {
   ///
   /// [initialDayIndex] comes from the multi-site Forecast table. Without it the
   /// page starts on today. The time is the current hour, clamped to the table's
-  /// 07:00-19:00 range, and the model is Auto.
+  /// 09:00-17:00 range, and the model is Auto.
   factory ForecastSelection.initial({
     int? initialDayIndex,
     DateTime? now,
@@ -30,7 +30,7 @@ class ForecastSelection {
     final current = now ?? DateTime.now();
     final today = DateTime(current.year, current.month, current.day);
     final day = (initialDayIndex ?? 0).clamp(0, 6);
-    final hour = current.hour.clamp(7, 19) - 7;
+    final hour = current.hour.clamp(9, 17) - 9;
 
     return ForecastSelection(
       date: today.add(Duration(days: day)),

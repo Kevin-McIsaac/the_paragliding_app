@@ -66,10 +66,12 @@ class FlyabilityCellWidget extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           // Wind arrow and speed with white color for contrast
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
               // Wind arrow points where wind is blowing TO (meteorological convention)
               // Wind direction = FROM direction, so add 180° to point downwind
               Transform.rotate(
@@ -92,7 +94,8 @@ class FlyabilityCellWidget extends StatelessWidget {
                   color: Colors.white,
                 ),
               ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

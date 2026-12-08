@@ -6,6 +6,7 @@ import '../../services/logging_service.dart';
 import '../../utils/flyability_helper.dart';
 import '../../utils/flyability_constants.dart';
 import '../screens/site_details_screen.dart';
+import 'common/flyability_legend.dart';
 import 'multi_site_flyability_table.dart';
 import 'fixed_column_table.dart';
 
@@ -161,35 +162,7 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
         ),
 
         // Legend
-        Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            children: [
-              _buildLegendItem(
-                FlyabilityHelper.getColorForLevel(FlyabilityLevel.safe),
-                'Flyable',
-                '2+ consecutive green hours',
-              ),
-              _buildLegendItem(
-                FlyabilityHelper.getColorForLevel(FlyabilityLevel.caution),
-                'Caution',
-                '2+ consecutive orange or green+orange pair',
-              ),
-              _buildLegendItem(
-                FlyabilityHelper.getColorForLevel(FlyabilityLevel.unsafe),
-                'Not Flyable',
-                'unsafe conditions',
-              ),
-              _buildLegendItem(
-                FlyabilityHelper.getColorForLevel(FlyabilityLevel.unknown),
-                'Unknown',
-                'scattered/insufficient data',
-              ),
-            ],
-          ),
-        ),
+        const FlyabilityLegend(),
 
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -428,7 +401,10 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
     required List<WindData?> hourlyData,
   }) {
     // Calculate daily summary (peak hours: 10am-4pm, indices 3-9 in 7am-7pm range)
-    final peakHours = hourlyData.sublist(3, 10); // 10am (index 3) to 4pm (index 9)
+    final peakHours = hourlyData.sublist(
+      FlyabilityConstants.peakStartIndex,
+      FlyabilityConstants.peakEndIndex + 1,
+    ); // 10am to 4pm
 
     final flyabilityLevel = _calculateDailySummary(
       peakHours: peakHours,
@@ -519,27 +495,4 @@ class _WeekSummaryTableState extends State<WeekSummaryTable> {
     return false;
   }
 
-  Widget _buildLegendItem(Color color, String label, String tooltip) {
-    return Tooltip(
-      message: tooltip,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 16,
-            height: 16,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11),
-          ),
-        ],
-      ),
-    );
-  }
 }

@@ -401,12 +401,14 @@ class MultiSiteFlyabilityScreenState extends State<MultiSiteFlyabilityScreen> wi
       final forecast = _forecasts[siteKey];
 
       if (forecast == null) {
-        result[siteKey] = List.filled(13, null);
+        result[siteKey] = List.filled(FlyabilityConstants.hoursToShow, null);
         continue;
       }
 
       final windDataList = <WindData?>[];
-      for (int hour = 7; hour <= 19; hour++) {
+      for (var hour = FlyabilityConstants.startHour;
+          hour <= FlyabilityConstants.endHour;
+          hour++) {
         final dateTime = now.add(Duration(days: dayIndex))
             .copyWith(hour: hour, minute: 0, second: 0, millisecond: 0, microsecond: 0);
 
