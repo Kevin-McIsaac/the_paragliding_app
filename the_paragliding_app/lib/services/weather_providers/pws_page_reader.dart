@@ -30,17 +30,13 @@ class PwsPageReader {
   static String pageUrl(String stationId) =>
       _pageTemplate.replaceFirst('{id}', stationId);
 
-  /// One request at a time, in the same spirit as the station provider's
-  /// throttle. Ten stations means ten pages of about 160 KB.
-  static const Duration minRequestInterval = Duration(milliseconds: 1500);
-
   /// Pages fetched in one [readings] call, so a wide viewport cannot turn into
   /// a hundred requests.
   static const int maxPerCall = 10;
 
   http.Client _client;
-  DateTime _lastRequestAt = DateTime.fromMillisecondsSinceEpoch(0);
   final Map<String, _CachedReading> _cache = {};
+  final Map<String, Future<WindData?>> _inFlight = {};
 
   /// A fresh cached reading, or null when it is missing or past the TTL.
   WindData? cached(String stationId) {
@@ -51,30 +47,57 @@ class PwsPageReader {
     return entry.wind;
   }
 
-  /// Read up to [maxPerCall] stations serially, throttled. Returns the station
-  /// ids that now have a reading.
-  Future<Map<String, WindData>> readings(Iterable<String> stationIds) async {
-    final result = <String, WindData>{};
-    var fetched = 0;
+  /// Read up to [maxPerCall] stations in small concurrent batches.
+  ///
+  /// Pages are independent, so three at a time is safe and turns a serial
+  /// 1.5 s-per-station wait into about a second for a viewport. [onReading]
+  /// fires as each page lands, which is what lets the map draw each barb
+  /// instead of waiting for the slowest station.
+  Future<Map<String, WindData>> readings(
+    Iterable<String> stationIds, {
+    int concurrency = 3,
+    Duration gap = const Duration(milliseconds: 300),
+    void Function(String stationId, WindData wind)? onReading,
+  }) async {
+    final wanted = <String>[];
     for (final id in stationIds) {
-      final fresh = cached(id);
-      if (fresh != null) {
-        result[id] = fresh;
-        continue;
-      }
-      if (fetched >= maxPerCall) break;
-      fetched++;
-      final wind = await reading(id);
+      if (cached(id) == null && !wanted.contains(id)) wanted.add(id);
+    }
+    final limited = wanted.take(maxPerCall).toList();
+    final result = <String, WindData>{};
+    for (var start = 0; start < limited.length; start += concurrency) {
+      final batch = limited.skip(start).take(concurrency).toList();
+      await Future.wait(batch.map((id) async {
+        final wind = await reading(id);
+        if (wind != null) {
+          result[id] = wind;
+          onReading?.call(id, wind);
+        }
+      }));
+      if (start + concurrency < limited.length) await Future<void>.delayed(gap);
+    }
+    // Cached readings were excluded above; include them so the caller gets a
+    // complete map without a second pass.
+    for (final id in stationIds) {
+      final wind = cached(id);
       if (wind != null) result[id] = wind;
     }
     return result;
   }
 
-  Future<WindData?> reading(String stationId) async {
+  Future<WindData?> reading(String stationId) {
     final fresh = cached(stationId);
-    if (fresh != null) return fresh;
+    if (fresh != null) return Future.value(fresh);
+    // Two callers asking for the same station share one request: the screen's
+    // fetch and the provider's progressive pass both walk the same list.
+    return _inFlight[stationId] ??= _fetch(stationId).whenComplete(() {
+      // Block body, and it must not return the removed future: whenComplete
+      // awaits a returned Future, and returning this very entry deadlocks it.
+      _inFlight.remove(stationId);
+    });
+  }
 
-    await _throttle();
+  Future<WindData?> _fetch(String stationId) async {
     final stopwatch = Stopwatch()..start();
     try {
       final response = await _client
@@ -109,14 +132,9 @@ class PwsPageReader {
     }
   }
 
-  void clear() => _cache.clear();
-
-  Future<void> _throttle() async {
-    final waited = DateTime.now().difference(_lastRequestAt);
-    if (waited < minRequestInterval) {
-      await Future<void>.delayed(minRequestInterval - waited);
-    }
-    _lastRequestAt = DateTime.now();
+  void clear() {
+    _cache.clear();
+    _inFlight.clear();
   }
 
   /// Parse one station page into a reading, or null when the page does not

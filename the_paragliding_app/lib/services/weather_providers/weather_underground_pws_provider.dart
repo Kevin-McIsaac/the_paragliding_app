@@ -148,10 +148,10 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
   WeatherStationSource get source => WeatherStationSource.weatherUndergroundPws;
 
   @override
-  // The catalogue path answers from disk in one call. It never pushes, so the
-  // service must treat its return as terminal or the loading overlay waits
-  // for a background pass that will not run.
-  bool get pushesProgressively => false;
+  // The catalogue returns positions immediately, then the reading pass pushes
+  // each station's wind as its page lands. The terminal push carries the full
+  // in-bounds list, so the consumer never has to wait for the last page.
+  bool get pushesProgressively => true;
 
   @override
   String get displayName => 'WU PWS';
@@ -236,7 +236,17 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
     // stations near every launch, so discovery costs no API call and needs no
     // key. The legacy probe path below is dead while a catalogue is available.
     if (await _catalogue.isAvailable()) {
-      return _fetchFromCatalogue(bounds);
+      final generation = ++_catalogueGeneration;
+      final stations = await _fetchFromCatalogue(bounds);
+      if (onStationsUpdated != null) {
+        unawaited(_catalogueReadingPass(
+          stations,
+          generation,
+          onApiCallStart: onApiCallStart,
+          onStationsUpdated: onStationsUpdated,
+        ));
+      }
+      return stations;
     }
     await _loadPersistedCache();
     final generation = ++_generation;
@@ -287,6 +297,52 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
           windData: _pageReader.cached(station.id),
         ),
     ];
+  }
+
+  /// Bumped on every catalogue fetch. A pass that has been superseded stops
+  /// pushing: the next viewport owns the screen.
+  int _catalogueGeneration = 0;
+
+  /// Scrape the stations in view, pushing each reading as it lands, then a
+  /// terminal push with the full list. Positions were already returned, so a
+  /// slow page delays only its own barb.
+  Future<void> _catalogueReadingPass(
+    List<WeatherStation> stations,
+    int generation, {
+    Function()? onApiCallStart,
+    required void Function(List<WeatherStation> stations, {bool passComplete})
+        onStationsUpdated,
+  }) async {
+    final updated = {for (final station in stations) station.id: station};
+    final pending = stations
+        .where((station) => station.windData == null)
+        .map((station) => station.id)
+        .toList();
+    if (pending.isNotEmpty) onApiCallStart?.call();
+
+    bool superseded() => generation != _catalogueGeneration;
+    try {
+      // Await each station directly instead of batching here: the page reader
+      // shares an in-flight request with the screen's own fetch, so each
+      // reading resolves as soon as its page lands and can be pushed on its
+      // own. The reader's cache and in-flight map do the coordination.
+      for (final id in pending.take(PwsPageReader.maxPerCall)) {
+        if (superseded()) break;
+        final wind = await _pageReader.reading(id);
+        if (wind == null) continue;
+        final withWind = updated[id]?.copyWith(windData: wind);
+        if (withWind == null) continue;
+        updated[id] = withWind;
+        onStationsUpdated([withWind]);
+      }
+    } catch (error) {
+      LoggingService.error('WU PWS catalogue reading pass failed', error);
+    }
+    if (superseded()) return;
+    onStationsUpdated(
+      [for (final station in stations) updated[station.id] ?? station],
+      passComplete: true,
+    );
   }
 
   /// Queue a discovery + reading pass behind any in-flight one. Fire and
