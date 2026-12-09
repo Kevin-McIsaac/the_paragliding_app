@@ -133,6 +133,20 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
   /// Keyless live readings from each station's public page.
   final PwsPageReader _pageReader = PwsPageReader();
 
+  /// Resolved once per process: the mode must not change mid-session, and a
+  /// known answer returns without touching the plugin-backed cache directory
+  /// again (tests have no path_provider).
+  bool? _catalogueMode;
+
+  Future<bool> _catalogueAvailable() {
+    final known = _catalogueMode;
+    if (known != null) return Future.value(known);
+    return _catalogue.isAvailable().then((value) {
+      _catalogueMode = value;
+      return value;
+    });
+  }
+
   /// Swap in a client with canned responses so the read path's request count
   /// and ordering can be asserted without touching the network.
   @visibleForTesting
@@ -232,16 +246,20 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
     LatLng? focusPoint,
     void Function(String message)? onError,
   }) async {
+    // Bump the generation before any await: a fetch that arrives while an
+    // earlier pass is mid-batch must be visible to that pass as soon as it
+    // checks, or the pass keeps spending readings for the old viewport.
+    final generation = ++_generation;
     // Catalogue-first: the published per-country file already holds the
     // stations near every launch, so discovery costs no API call and needs no
     // key. The legacy probe path below is dead while a catalogue is available.
-    if (await _catalogue.isAvailable()) {
-      final generation = ++_catalogueGeneration;
+    if (await _catalogueAvailable()) {
+      final catalogueGeneration = ++_catalogueGeneration;
       final stations = await _fetchFromCatalogue(bounds);
       if (onStationsUpdated != null) {
         unawaited(_catalogueReadingPass(
           stations,
-          generation,
+          catalogueGeneration,
           onApiCallStart: onApiCallStart,
           onStationsUpdated: onStationsUpdated,
         ));
@@ -249,7 +267,6 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
       return stations;
     }
     await _loadPersistedCache();
-    final generation = ++_generation;
 
     // Cache-first: whatever we already know renders NOW - zero wait, always.
     final cached = _stationsInBounds(bounds);

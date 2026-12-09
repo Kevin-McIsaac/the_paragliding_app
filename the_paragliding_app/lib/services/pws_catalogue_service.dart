@@ -68,8 +68,16 @@ class PwsCatalogueService {
   final Map<String, Future<void>> _countryLoads = {};
 
   /// True when a manifest is available, from disk or the network.
+  ///
+  /// Never throws: unit tests have no path_provider plugin, and a missing
+  /// cache directory there must read as "catalogue unavailable", not as a
+  /// failure of the provider that happened to ask.
   Future<bool> isAvailable() async {
-    await _ensureManifest();
+    try {
+      await _ensureManifest();
+    } catch (_) {
+      return false;
+    }
     return _manifest != null;
   }
 
@@ -77,7 +85,11 @@ class PwsCatalogueService {
   /// degrades to an empty list.
   Future<List<PwsCatalogueStation>> stationsInBounds(
       LatLngBounds bounds) async {
-    await _ensureManifest();
+    try {
+      await _ensureManifest();
+    } catch (_) {
+      return const [];
+    }
     final manifest = _manifest;
     if (manifest == null) return const [];
 

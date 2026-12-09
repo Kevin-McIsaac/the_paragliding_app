@@ -95,7 +95,7 @@ void main() {
       expect(provider, isA<WeatherUndergroundPwsProvider>());
       expect(provider.displayName, isNotEmpty);
       expect(provider.attributionUrl, contains('wunderground.com'));
-      expect(provider.requiresApiKey, isTrue);
+      expect(provider.requiresApiKey, isFalse);
     });
 
     test('all sources resolve to a provider', () {
