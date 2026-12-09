@@ -31,7 +31,8 @@ class ApiKeys {
   ///
   /// UNUSED UNTIL A VALID KEY RETURNS. The shared key was rejected with HTTP
   /// 401 on 2026-11-09, so it is removed from env.json and CI, and
-  /// `WeatherUndergroundPwsProvider.awaitingValidKey` keeps the source out of
+  /// The PWS catalogue is the current source; this key is legacy and the
+  /// provider keeps it out of
   /// every fetch. The policy target is still a user-supplied key
   /// (wunderground.com/member/api-keys), never a key embedded in the binary.
   static const String wundergroundApiKey = String.fromEnvironment('WUNDERGROUND_API_KEY');

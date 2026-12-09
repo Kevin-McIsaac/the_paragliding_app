@@ -14,6 +14,8 @@ import '../../data/models/wind_data.dart';
 import '../../utils/map_constants.dart';
 import '../logging_service.dart';
 import '../api_keys.dart';
+import '../pws_catalogue_service.dart';
+import 'pws_page_reader.dart';
 import 'weather_station_provider.dart';
 
 /// Weather Underground personal weather station (PWS) provider.
@@ -125,6 +127,12 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
   /// the same request in 115-207ms (2026-09-12).
   http.Client _httpClient = http.Client();
 
+  /// The published per-country catalogue (positions and identity).
+  final PwsCatalogueService _catalogue = PwsCatalogueService.instance;
+
+  /// Keyless live readings from each station's public page.
+  final PwsPageReader _pageReader = PwsPageReader();
+
   /// Swap in a client with canned responses so the read path's request count
   /// and ordering can be asserted without touching the network.
   @visibleForTesting
@@ -140,7 +148,10 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
   WeatherStationSource get source => WeatherStationSource.weatherUndergroundPws;
 
   @override
-  bool get pushesProgressively => true;
+  // The catalogue path answers from disk in one call. It never pushes, so the
+  // service must treat its return as terminal or the loading overlay waits
+  // for a background pass that will not run.
+  bool get pushesProgressively => false;
 
   @override
   String get displayName => 'WU PWS';
@@ -158,17 +169,13 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
   Duration get cacheTTL => MapConstants.wuMeasurementsCacheTTL;
 
   @override
-  bool get requiresApiKey => true;
+  bool get requiresApiKey => false;
 
-  /// The shared key was rejected with HTTP 401 on 2026-11-09 and no valid
-  /// replacement exists yet. The source is marked unused: it never reports
-  /// itself configured, so the service skips it and the filter dialog disables
-  /// its checkbox. Set this to false when a new key ships.
-  static const bool awaitingValidKey = true;
-
+  /// Discovery now comes from the published catalogue, which needs no API key.
+  /// The provider is configured when a catalogue manifest is reachable.
   @override
   Future<bool> isConfigured() async {
-    return !awaitingValidKey && ApiKeys.wundergroundApiKey.isNotEmpty;
+    return _catalogue.isAvailable();
   }
 
   /// Serialized background-work queue. Probes and reading passes chain here
@@ -225,6 +232,12 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
     LatLng? focusPoint,
     void Function(String message)? onError,
   }) async {
+    // Catalogue-first: the published per-country file already holds the
+    // stations near every launch, so discovery costs no API call and needs no
+    // key. The legacy probe path below is dead while a catalogue is available.
+    if (await _catalogue.isAvailable()) {
+      return _fetchFromCatalogue(bounds);
+    }
     await _loadPersistedCache();
     final generation = ++_generation;
 
@@ -250,6 +263,30 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
         onError: onError);
 
     return cached;
+  }
+
+  /// The catalogue answer for [bounds]: positions and identity, with any wind
+  /// reading still fresh enough to reuse. Live readings are fetched by
+  /// [fetchWeatherData] so the markers can render before the pages load.
+  Future<List<WeatherStation>> _fetchFromCatalogue(LatLngBounds bounds) async {
+    final stations = await _catalogue.stationsInBounds(bounds);
+    LoggingService.structured('WU_PWS_CATALOGUE_FETCH', {
+      'stations_in_bounds': stations.length,
+    });
+    return [
+      for (final station in stations)
+        WeatherStation(
+          id: station.id,
+          source: source,
+          name: station.id,
+          latitude: station.latitude,
+          longitude: station.longitude,
+          observationType: station.qc == 1 ? 'WU PWS (QC passed)' : 'WU PWS',
+          dataUrl: station.url ??
+              'https://www.wunderground.com/dashboard/pws/${station.id}',
+          windData: _pageReader.cached(station.id),
+        ),
+    ];
   }
 
   /// Queue a discovery + reading pass behind any in-flight one. Fire and
@@ -508,6 +545,21 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
   ) async {
     if (stations.isEmpty) return {};
 
+    // Catalogue mode: the station page is the keyless reading source.
+    if (await _catalogue.isAvailable()) {
+      final readings = await _pageReader.readings(stations.map((s) => s.id));
+      final result = <String, WindData>{};
+      for (final station in stations) {
+        final wind = readings[station.id] ?? station.windData;
+        if (wind != null) result[station.key] = wind;
+      }
+      LoggingService.structured('WU_PWS_PAGE_WEATHER_EXTRACTED', {
+        'total_stations': stations.length,
+        'stations_with_data': result.length,
+      });
+      return result;
+    }
+
     // Readings are attached during discovery (probes trigger a reading
     // refresh), so just extract them by station key - like FFVL.
     final Map<String, WindData> result = {};
@@ -535,6 +587,7 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
   /// Tests use [clearCacheForTest] to reset the provider fully.
   @override
   void clearCache() {
+    _pageReader.clear();
     for (final station in discovered.values) {
       station.windData = null;
       station.readingFetchedAt = null;
@@ -587,6 +640,7 @@ class WeatherUndergroundPwsProvider implements WeatherStationProvider {
       'fresh_stations': _freshCount,
       'stations_with_data':
           discovered.values.where((s) => s.windData != null).length,
+      'catalogue_stations': _catalogue.loadedStationCount,
       'measurements_age_minutes': _measurementsTimestamp == null
           ? null
           : DateTime.now().difference(_measurementsTimestamp!).inMinutes,
