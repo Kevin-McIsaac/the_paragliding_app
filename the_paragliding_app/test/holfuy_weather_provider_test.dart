@@ -8,7 +8,7 @@ import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:the_paragliding_app/data/models/holfuy_reading.dart';
+import 'package:the_paragliding_app/data/models/station_reading.dart';
 import 'package:the_paragliding_app/data/models/holfuy_station_catalogue.dart';
 import 'package:the_paragliding_app/data/models/weather_station_source.dart';
 import 'package:the_paragliding_app/services/holfuy_stations_download_service.dart';
@@ -168,7 +168,7 @@ void main() {
     test('a flat-battery page reports the station\'s own reason', () {
       final reading = HolfuyWeatherProvider.parseReading(_offlineBatteryPage);
 
-      expect(reading.status, HolfuyReadingStatus.offline);
+      expect(reading.status, StationReadingStatus.offline);
       expect(reading.hasWind, isFalse);
       expect(reading.offlineReason, contains('Battery is empty!'));
       expect(reading.offlineReason, contains('Waiting for Sun'));
@@ -180,18 +180,18 @@ void main() {
       // "the station is offline" - that is a wrong statement about the world.
       final reading = HolfuyWeatherProvider.parseReading(_noWindHistoryPage);
 
-      expect(reading.status, HolfuyReadingStatus.unavailable);
+      expect(reading.status, StationReadingStatus.unavailable);
       expect(reading.offlineReason, isNull);
     });
 
     test('a good page reads as ok, and an m/s page as unavailable', () {
       expect(
         HolfuyWeatherProvider.parseReading(_kmhPage).status,
-        HolfuyReadingStatus.ok,
+        StationReadingStatus.ok,
       );
       expect(
         HolfuyWeatherProvider.parseReading(_msPage).status,
-        HolfuyReadingStatus.unavailable,
+        StationReadingStatus.unavailable,
       );
     });
   });
@@ -299,7 +299,7 @@ void main() {
 
       final reading = await provider.requestReading('142');
 
-      expect(reading.status, HolfuyReadingStatus.unavailable);
+      expect(reading.status, StationReadingStatus.unavailable);
       expect(reading.hasWind, isFalse);
     });
 
@@ -310,7 +310,7 @@ void main() {
 
       final reading = await provider.requestReading('156');
 
-      expect(reading.status, HolfuyReadingStatus.offline);
+      expect(reading.status, StationReadingStatus.offline);
       expect(reading.offlineReason, contains('Battery is empty!'));
       expect(reading.lastUpdate, '2026-Sep-10 13:55:53 AEST');
     });

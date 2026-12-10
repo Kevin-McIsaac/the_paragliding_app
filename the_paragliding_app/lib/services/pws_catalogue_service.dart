@@ -1,14 +1,13 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
+import '../utils/map_constants.dart';
 import 'logging_service.dart';
+import 'station_catalogue_store.dart';
 
 /// One WU PWS station from the published catalogue.
 class PwsCatalogueStation {
@@ -27,7 +26,7 @@ class PwsCatalogueStation {
   });
 }
 
-/// Downloads and serves the published WU PWS catalogue.
+/// Serves the published WU PWS catalogue.
 ///
 /// The federation repo builds one file per country:
 ///
@@ -39,8 +38,10 @@ class PwsCatalogueStation {
 /// distance and tier for each site. The map only needs the station positions,
 /// so this service keeps the stations and ignores the site links.
 ///
-/// Discovery is therefore offline and keyless. Live wind still needs a
-/// reading source; that is [PwsPageReader]'s job.
+/// [StationCatalogueStore] owns the file mechanics for both the manifest and
+/// every country file: the bundled copy for Australia, a conditional download
+/// for other countries, validators in preferences, and atomic writes. The
+/// manifest stays here because it drives bbox selection.
 class PwsCatalogueService {
   PwsCatalogueService._();
 
@@ -51,28 +52,36 @@ class PwsCatalogueService {
   static const String manifestUrl = '$_owner/manifest.json';
   static String countryUrl(String cc) => '$_owner/$cc.json';
 
+  static const String manifestAsset = 'assets/data/pws/manifest.json';
+  static String countryAsset(String cc) => 'assets/data/pws/$cc.json';
+
   /// How often the manifest is re-checked. The catalogue is rebuilt on demand,
   /// not weekly, so this only bounds how stale the *file list* can be.
   static const Duration manifestTTL = Duration(days: 7);
   static const Duration requestTimeout = Duration(seconds: 30);
 
-  http.Client _client = http.Client();
+  http.Client? _client;
+  http.Client get _http => _client ??= http.Client();
 
   @visibleForTesting
   set clientForTest(http.Client client) => _client = client;
 
-  Directory? _dir;
+  /// Test seam: the legacy point-based discovery tests need the catalogue path
+  /// out of the way. Production never sets this.
+  @visibleForTesting
+  bool forceUnavailableForTest = false;
+
   Map<String, dynamic>? _manifest;
-  DateTime? _manifestAt;
   final Map<String, List<PwsCatalogueStation>> _stations = {};
   final Map<String, Future<void>> _countryLoads = {};
 
-  /// True when a manifest is available, from disk or the network.
+  /// True when a manifest is available, from disk or the bundled asset.
   ///
   /// Never throws: unit tests have no path_provider plugin, and a missing
   /// cache directory there must read as "catalogue unavailable", not as a
   /// failure of the provider that happened to ask.
   Future<bool> isAvailable() async {
+    if (forceUnavailableForTest) return false;
     try {
       await _ensureManifest();
     } catch (_) {
@@ -85,6 +94,7 @@ class PwsCatalogueService {
   /// degrades to an empty list.
   Future<List<PwsCatalogueStation>> stationsInBounds(
       LatLngBounds bounds) async {
+    if (forceUnavailableForTest) return const [];
     try {
       await _ensureManifest();
     } catch (_) {
@@ -93,8 +103,9 @@ class PwsCatalogueService {
     final manifest = _manifest;
     if (manifest == null) return const [];
 
-    final countries = (manifest['countries'] as Map?)?.cast<String, dynamic>() ??
-        const <String, dynamic>{};
+    final countries =
+        (manifest['countries'] as Map?)?.cast<String, dynamic>() ??
+            const <String, dynamic>{};
     final wanted = <String>[];
     for (final entry in countries.entries) {
       final value = entry.value;
@@ -127,42 +138,87 @@ class PwsCatalogueService {
   int get loadedStationCount =>
       _stations.values.fold(0, (sum, list) => sum + list.length);
 
-  @visibleForTesting
-  void clearMemoryForTest() {
+  /// Refresh the manifest and the bundled country file off the map path.
+  ///
+  /// The provider calls this once at startup. Every failure is swallowed: the
+  /// bundled asset is the fallback for a pilot with no signal.
+  Future<void> warmCache() async {
+    try {
+      await _manifestStore().ensureFresh();
+    } catch (error) {
+      LoggingService.error('PWS catalogue manifest refresh failed', error);
+    }
+    try {
+      await _countryStore('au').ensureFresh();
+    } catch (error) {
+      LoggingService.error('PWS catalogue country refresh failed', error);
+    }
     _manifest = null;
-    _manifestAt = null;
+    _stations.clear();
+  }
+
+  /// Drop the in-memory copies; the files on disk are untouched.
+  void clearMemory() {
+    _manifest = null;
     _stations.clear();
     _countryLoads.clear();
-    _dir = null;
   }
+
+  @visibleForTesting
+  void clearMemoryForTest() => clearMemory();
+
+  /// Test seam: make the catalogue look available without a file or network.
+  @visibleForTesting
+  void setManifestForTest(Map<String, dynamic>? manifest) {
+    _manifest = manifest;
+  }
+
+  StationCatalogueStore _manifestStore() => StationCatalogueStore(
+        config: const StationCatalogueConfig(
+          assetPath: manifestAsset,
+          sourceUrl: manifestUrl,
+          cacheFileName: 'manifest.json',
+          cacheSubdirectory: 'pws_catalogue/v1',
+          sourceTag: 'PWS_MANIFEST',
+          checkInterval: manifestTTL,
+          maxAge: MapConstants.stationCatalogueMaxAge,
+          downloadTimeout: requestTimeout,
+          validate: _isJsonObject,
+        ),
+        client: _http,
+      );
+
+  StationCatalogueStore _countryStore(String cc) => StationCatalogueStore(
+        config: StationCatalogueConfig(
+          // Only the home country is bundled; the rest download on first use
+          // and are cached from then on.
+          assetPath: cc == 'au' ? countryAsset(cc) : null,
+          sourceUrl: countryUrl(cc),
+          cacheFileName: '$cc.json',
+          cacheSubdirectory: 'pws_catalogue/v1',
+          sourceTag: 'PWS_COUNTRY_${cc.toUpperCase()}',
+          checkInterval: MapConstants.stationCatalogueCheckInterval,
+          maxAge: MapConstants.stationCatalogueMaxAge,
+          downloadTimeout: requestTimeout,
+          validate: _isJsonObject,
+        ),
+        client: _http,
+      );
 
   Future<void> _ensureManifest() async {
     if (_manifest != null) return;
-    final file = await _manifestFile();
-    if (await file.exists()) {
-      try {
-        final decoded = jsonDecode(await file.readAsString());
-        if (decoded is Map<String, dynamic>) {
-          _manifest = decoded;
-          _manifestAt = await file.lastModified();
-        }
-      } catch (error) {
-        LoggingService.error('PWS catalogue: bad local manifest', error);
+    try {
+      final text = await _manifestStore().loadJson();
+      final decoded = jsonDecode(text);
+      if (decoded is Map<String, dynamic>) {
+        _manifest = decoded;
+        LoggingService.structured('PWS_CATALOGUE_MANIFEST', {
+          'countries': (decoded['countries'] as Map?)?.length ?? 0,
+          'source': 'local',
+        });
       }
-    }
-    final stale = _manifestAt == null ||
-        DateTime.now().difference(_manifestAt!) > manifestTTL;
-    if (!stale) return;
-
-    final downloaded = await _getJson(manifestUrl);
-    if (downloaded is Map<String, dynamic>) {
-      _manifest = downloaded;
-      _manifestAt = DateTime.now();
-      await _writeAtomically(file, jsonEncode(downloaded));
-      LoggingService.structured('PWS_CATALOGUE_MANIFEST', {
-        'countries': (downloaded['countries'] as Map?)?.length ?? 0,
-        'source': 'network',
-      });
+    } catch (error) {
+      LoggingService.error('PWS catalogue: manifest unavailable', error);
     }
   }
 
@@ -183,23 +239,27 @@ class PwsCatalogueService {
   }
 
   Future<void> _loadCountry(String cc) async {
-    final file = await _countryFile(cc);
-    Map<String, dynamic>? payload;
-    if (await file.exists()) {
+    final store = _countryStore(cc);
+    // A bundled country file needs no network on the map path; the startup
+    // warm-up refreshes it. A download-only country is fetched here on first
+    // use, then served from its cached copy.
+    if (store.config.assetPath == null) {
       try {
-        final decoded = jsonDecode(await file.readAsString());
-        if (decoded is Map<String, dynamic>) payload = decoded;
+        await store.ensureFresh();
       } catch (error) {
-        LoggingService.error('PWS catalogue: bad local $cc file', error);
+        LoggingService.error('PWS catalogue: $cc download failed', error);
       }
     }
-    if (payload == null) {
-      final downloaded = await _getJson(countryUrl(cc));
-      if (downloaded is Map<String, dynamic>) {
-        payload = downloaded;
-        await _writeAtomically(file, jsonEncode(downloaded));
-      }
+
+    Map<String, dynamic>? payload;
+    try {
+      final text = await store.loadJson();
+      final decoded = jsonDecode(text);
+      if (decoded is Map<String, dynamic>) payload = decoded;
+    } catch (error) {
+      LoggingService.error('PWS catalogue: $cc file unavailable', error);
     }
+
     if (payload == null) {
       _stations[cc] = const [];
       return;
@@ -210,6 +270,14 @@ class PwsCatalogueService {
       'country': cc,
       'stations': stations.length,
     });
+  }
+
+  static bool _isJsonObject(String body) {
+    try {
+      return jsonDecode(body) is Map<String, dynamic>;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// The `stations` map of a country file, as station objects.
@@ -253,48 +321,5 @@ class PwsCatalogueService {
         bounds.north >= minLat &&
         bounds.west <= maxLon &&
         bounds.east >= minLon;
-  }
-
-  Future<Object?> _getJson(String url) async {
-    try {
-      final response = await _client.get(Uri.parse(url)).timeout(requestTimeout);
-      if (response.statusCode != 200) {
-        LoggingService.structured('PWS_CATALOGUE_HTTP_ERROR', {
-          'url': url,
-          'status': response.statusCode,
-        });
-        return null;
-      }
-      return jsonDecode(response.body);
-    } catch (error) {
-      LoggingService.error('PWS catalogue: download failed $url', error);
-      return null;
-    }
-  }
-
-  Future<void> _writeAtomically(File file, String body) async {
-    try {
-      final temp = File('${file.path}.tmp');
-      await temp.writeAsString(body, flush: true);
-      await temp.rename(file.path);
-    } catch (error) {
-      LoggingService.error('PWS catalogue: cache write failed', error);
-    }
-  }
-
-  Future<File> _manifestFile() async =>
-      File(p.join((await _cacheDir()).path, 'manifest.json'));
-
-  Future<File> _countryFile(String cc) async =>
-      File(p.join((await _cacheDir()).path, '$cc.json'));
-
-  Future<Directory> _cacheDir() async {
-    final existing = _dir;
-    if (existing != null) return existing;
-    final base = await getApplicationSupportDirectory();
-    final dir = Directory(p.join(base.path, 'pws_catalogue', 'v1'));
-    if (!await dir.exists()) await dir.create(recursive: true);
-    _dir = dir;
-    return dir;
   }
 }

@@ -91,26 +91,44 @@ void main() {
     expect(painted, lessThan(230), reason: 'the mark is an outline, not a disc');
   });
 
-  testWidgets('every Holfuy station is the icon, read or not', (tester) async {
+  testWidgets('an unread Holfuy station is the icon, a read one is the barb',
+      (tester) async {
     final unread = await _captureMarker(tester, _station(read: false));
     final read = await _captureMarker(tester, _station(read: true));
 
     final unreadBounds = _paintedBounds(unread);
     final readBounds = _paintedBounds(read);
 
-    // A reading arriving must not swap the mark for a wind barb: the whole
-    // point of the Holfuy glyph is that the source stays identifiable.
+    // Before the tap the source icon says which service this is. Once a
+    // reading has landed the shared NOAA wind barb says what the wind is.
     expect(
-      readBounds,
-      unreadBounds,
-      reason: 'a Holfuy station must look the same before and after a reading',
+      unreadBounds.center.dx,
+      closeTo(40, 1.0),
+      reason: 'the unread station is the centred source glyph',
+    );
+    expect(unreadBounds.right, lessThan(52));
+
+    expect(
+      readBounds.right,
+      greaterThan(60),
+      reason: 'a 40 km/h east wind draws the barb out to the right',
+    );
+    expect(readBounds, isNot(unreadBounds));
+  });
+
+  testWidgets('a WU PWS station uses the same catalogue-source icon',
+      (tester) async {
+    final holfuy = await _captureMarker(tester, _station(read: false));
+    final pws = await _captureMarker(
+      tester,
+      _station(read: false, source: WeatherStationSource.weatherUndergroundPws),
     );
 
-    // And the mark it settles on is the icon, centred, not a barb: with the
-    // wind blowing due east a barb would paint out to ~71 px.
-    expect(readBounds.center.dx, closeTo(40, 1.0));
-    expect(readBounds.center.dy, closeTo(40, 1.0));
-    expect(readBounds.right, lessThan(52));
+    expect(
+      _paintedBounds(pws),
+      _paintedBounds(holfuy),
+      reason: 'both catalogue-only sources share the station symbol',
+    );
   });
 
   testWidgets('a non-Holfuy station with the same wind still draws its barb',

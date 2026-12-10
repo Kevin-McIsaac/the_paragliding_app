@@ -1,0 +1,20 @@
+{
+ "countries": {
+  "au": {
+   "bbox": {
+    "max_lat": -17.9113,
+    "max_lon": 153.6396,
+    "min_lat": -43.113,
+    "min_lon": 114.14
+   },
+   "bytes": 571246,
+   "generated_utc": "2026-12-08T23:55:14Z",
+   "matched": 441,
+   "sha256": "1b4114a1cc0205b0959fbdbaf0afe94a18cb8dcf53c58665899d7ae341d869ba",
+   "sites": 610,
+   "stations": 1236,
+   "truncated": 155
+  }
+ },
+ "generated_utc": "2026-12-08T23:55:14Z"
+}

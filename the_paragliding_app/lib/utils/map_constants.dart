@@ -66,6 +66,15 @@ class MapConstants {
   static const double wuLocalCoverageRadiusKm = 1.0;
   // Drop stations whose last update is older than this (dead stations)
   static const Duration wuStaleObservationCutoff = Duration(hours: 2);
+  // WU PWS pages are read only on tap, serialized and paced so a rapid series
+  // of taps does not look like bulk scraping of the public dashboard.
+  static const Duration wuPwsPageMinRequestInterval = Duration(seconds: 1);
+
+  // Published station catalogues change only when a human merges the
+  // federation pipeline's pull request, so a weekly HEAD is enough and a month
+  // without a change still forces one refresh as a fallback.
+  static const Duration stationCatalogueCheckInterval = Duration(days: 7);
+  static const Duration stationCatalogueMaxAge = Duration(days: 30);
 
   // Holfuy-specific caching (a published station catalogue, readings on demand)
   static const Duration holfuyStationListCacheTTL = Duration(hours: 24); // Stations don't move
