@@ -100,6 +100,7 @@ flutter:
     - assets/cesium/
     - assets/icons/
     - assets/data/
+    - assets/data/pws/
     - assets/documentation/
 
   # An image asset can refer to one or more resolution-specific "variants", see

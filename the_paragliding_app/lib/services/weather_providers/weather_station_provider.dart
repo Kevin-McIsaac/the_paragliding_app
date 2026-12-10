@@ -1,8 +1,23 @@
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../../data/models/station_reading.dart';
 import '../../data/models/weather_station.dart';
 import '../../data/models/wind_data.dart';
 import '../../data/models/weather_station_source.dart';
+
+/// A provider whose readings are fetched one station at a time, when a pilot
+/// asks for them, rather than in a background pass over the viewport.
+///
+/// Catalogue-only HTML sources fit this shape: their station page is the only
+/// reading source, so the marker dialog asks for one reading on tap and can
+/// point the pilot at the page behind it.
+abstract interface class OnDemandStationReader {
+  /// Fetch [stationId]'s current reading.
+  Future<StationReading> requestReading(String stationId);
+
+  /// The provider's human-facing page for [stationId].
+  String stationPageUrl(String stationId);
+}
 
 /// Abstract interface for weather station data providers
 /// Allows multiple data sources (METAR, NOAA CDO, etc.) to be used interchangeably

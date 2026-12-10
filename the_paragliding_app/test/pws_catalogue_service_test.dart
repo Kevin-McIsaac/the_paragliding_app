@@ -4,6 +4,25 @@ import 'package:latlong2/latlong.dart';
 import 'package:the_paragliding_app/services/pws_catalogue_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('bundled catalogue', () {
+    test('the AU country file is available offline', () async {
+      PwsCatalogueService.instance.clearMemoryForTest();
+      expect(await PwsCatalogueService.instance.isAvailable(), isTrue);
+
+      // A box around Perth, where the published AU catalogue has stations.
+      final bounds = LatLngBounds(
+        const LatLng(-32.2, 115.5),
+        const LatLng(-31.6, 116.0),
+      );
+      final stations =
+          await PwsCatalogueService.instance.stationsInBounds(bounds);
+
+      expect(stations, isNotEmpty);
+    });
+  });
+
   group('PwsCatalogueService.parseStations', () {
     test('reads the stations map of a country file', () {
       final stations = PwsCatalogueService.parseStations({

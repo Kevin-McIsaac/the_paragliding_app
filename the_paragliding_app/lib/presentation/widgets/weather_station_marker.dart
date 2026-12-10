@@ -1,12 +1,14 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
-import '../../data/models/holfuy_reading.dart';
 import '../../data/models/weather_station.dart';
 import '../../data/models/weather_station_source.dart';
 import '../../data/models/wind_data.dart';
-import '../../services/weather_providers/holfuy_weather_provider.dart';
+import '../../services/weather_providers/weather_station_provider.dart';
+import '../../services/logging_service.dart';
 import '../../services/weather_providers/weather_station_provider_registry.dart';
 import 'holfuy_marker.dart';
+import 'station_page_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Weather station marker showing wind direction and speed with barbed arrow
@@ -17,12 +19,9 @@ class WeatherStationMarker extends StatelessWidget {
   final VoidCallback? onTap;
 
   /// Called when a reading fetched on demand should be reflected on the map.
-  /// Holfuy wind arrives only after a tap, so without this the station would
-  /// keep the reading only inside the dialog that fetched it.
-  ///
-  /// For a Holfuy station this changes the tooltip, not the mark: the marker is
-  /// [HolfuyMarker] before and after. It also seeds the cached reading the
-  /// dialog reopens with.
+  /// Catalogue-only sources are drawn as their source icon until a tap lands
+  /// a reading; this callback is what turns the mark into a wind barb and
+  /// seeds the cached reading the dialog reopens with.
   final void Function(WindData wind)? onReadingLoaded;
 
   static const double markerSize = 40.0;
@@ -36,28 +35,21 @@ class WeatherStationMarker extends StatelessWidget {
     this.onReadingLoaded,
   });
 
-  /// Marker state helpers for WU PWS stations without wind:
-  /// noData = station confirmed to report nothing usable; pending = readings
-  /// still being fetched in the background.
-  static bool _isNoDataStation(WeatherStation station) =>
-      station.source == WeatherStationSource.weatherUndergroundPws &&
-      station.observationType == 'WU PWS (no wind data)';
-
-  static bool _isPendingStation(WeatherStation station) =>
-      station.source == WeatherStationSource.weatherUndergroundPws &&
-      station.observationType != 'WU PWS (no wind data)';
-
-  /// A Holfuy station whose reading has not been fetched yet. Its wind is not
-  /// missing - the app does not ask Holfuy until someone taps - so the tooltip
-  /// says "tap for wind" rather than claiming the station has no data.
-  ///
-  /// The marker itself is [HolfuyMarker] either way; only the tooltip differs.
-  static bool _isHolfuyUnread(WeatherStation station) =>
-      station.source == WeatherStationSource.holfuy && station.windData == null;
+  /// The provider behind this marker, when it reads on demand. Asking the
+  /// interface rather than listing sources keeps a new catalogue-only source
+  /// working without a marker change.
+  OnDemandStationReader? get _onDemandProvider {
+    final provider = WeatherStationProviderRegistry.getProvider(station.source);
+    if (provider is OnDemandStationReader) {
+      return provider as OnDemandStationReader;
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final windData = station.windData;
+    final unread = _onDemandProvider != null && windData == null;
     final String tooltipText;
     if (windData != null) {
       // Show "CALM" for winds < 1 km/h (direction meaningless when no wind)
@@ -69,13 +61,7 @@ class WeatherStationMarker extends StatelessWidget {
             : '';
         tooltipText = '${station.name ?? station.id}\n${windData.speedKmh.toStringAsFixed(1)}$gustsStr km/h from ${windData.directionDegrees.toStringAsFixed(0)}°';
       }
-    } else if (_isNoDataStation(station)) {
-      tooltipText = '${station.name ?? station.id}\nNo wind data (station reports none)';
-    } else if (_isPendingStation(station)) {
-      // Only WU PWS loads wind in the background; every other provider's
-      // data-less station simply has no data.
-      tooltipText = '${station.name ?? station.id}\nWind loading…';
-    } else if (_isHolfuyUnread(station)) {
+    } else if (unread) {
       final altitude = station.elevation != null
           ? '\n${station.elevation!.toStringAsFixed(0)}m'
           : '';
@@ -93,26 +79,62 @@ class WeatherStationMarker extends StatelessWidget {
         border: Border.all(color: Colors.white24),
       ),
       child: GestureDetector(
-        onTap: onTap ?? () => _showStationDialog(context),
+        onTap: onTap ?? () => _handleTap(context),
         child: SizedBox(
           width: markerSize,
           height: markerSize,
-          // Every Holfuy station is its own symbol, read or not: the wind barb
-          // is a shared NOAA convention that says "this is a wind reading",
-          // while Holfuy's mark says which service reported it. The reading
-          // itself is in the tooltip and the dialog.
-          child: station.source == WeatherStationSource.holfuy
+          // Both catalogue-only HTML sources use the same station symbol: the
+          // wind barb is a shared NOAA convention that says "this is a wind
+          // reading", while this mark says which kind of source reported it.
+          // The reading itself is in the tooltip and the dialog.
+          child: unread
               ? const HolfuyMarker()
               : CustomPaint(
-                  painter: _WeatherStationPainter(
-                    windData: windData,
-                    pending: windData == null && _isPendingStation(station),
-                    noData: windData == null && _isNoDataStation(station),
-                  ),
+                  painter: _WeatherStationPainter(windData: windData),
                 ),
         ),
       ),
     );
+  }
+
+  /// A tap on a catalogue-only source opens the station's page and asks for
+  /// its reading at the same time. The marker redraws as a wind barb when the
+  /// parse lands. Providers without a page fall back to the details dialog.
+  Future<void> _handleTap(BuildContext context) async {
+    final provider = _onDemandProvider;
+    if (provider == null) {
+      _showStationDialog(context);
+      return;
+    }
+
+    // Fire the parse first; opening the page must not wait for it.
+    unawaited(_loadReading(provider));
+
+    final url = provider.stationPageUrl(station.id);
+    if (StationPageScreen.isSupported) {
+      await StationPageScreen.open(
+        context,
+        url: url,
+        title: '${station.name ?? station.id} (${station.id})',
+      );
+    } else {
+      // Do not hold the tap on the OS launch: a cold browser start can take
+      // seconds on this desktop, and the app must stay responsive. The page
+      // request is already on its way.
+      unawaited(
+        launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)
+            .catchError((Object error) {
+          LoggingService.error('Failed to open station page', error);
+          return false;
+        }),
+      );
+    }
+  }
+
+  Future<void> _loadReading(OnDemandStationReader provider) async {
+    final reading = await provider.requestReading(station.id);
+    final wind = reading.wind;
+    if (wind != null) onReadingLoaded?.call(wind);
   }
 
   void _showStationDialog(BuildContext context) {
@@ -122,7 +144,6 @@ class WeatherStationMarker extends StatelessWidget {
         station: station,
         maxWindSpeed: maxWindSpeed,
         cautionWindSpeed: cautionWindSpeed,
-        onReadingLoaded: onReadingLoaded,
       ),
     );
   }
@@ -132,18 +153,7 @@ class WeatherStationMarker extends StatelessWidget {
 class _WeatherStationPainter extends CustomPainter {
   final WindData? windData;
 
-  /// No wind yet and a background reading pass is still working.
-  final bool pending;
-
-  /// The station was checked and reports no usable wind - rendered as a
-  /// dashed, dimmed circle so it reads as "station exists, has no data".
-  final bool noData;
-
-  _WeatherStationPainter({
-    required this.windData,
-    this.pending = false,
-    this.noData = false,
-  });
+  _WeatherStationPainter({required this.windData});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -151,42 +161,6 @@ class _WeatherStationPainter extends CustomPainter {
 
     // Circle outline (NOAA style)
     final circleRadius = 6.0;
-
-    if (noData) {
-      // Dashed, dimmed circle: station alive but reports no wind.
-      final dashPaint = Paint()
-        ..color = Colors.grey[500]!
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0;
-      const dashCount = 8;
-      const dashArc = 2 * math.pi / (dashCount * 2);
-      for (var i = 0; i < dashCount; i++) {
-        canvas.drawArc(
-          Rect.fromCircle(center: center, radius: circleRadius),
-          i * dashArc * 2,
-          dashArc,
-          false,
-          dashPaint,
-        );
-      }
-      // Small centre dot: "no data here".
-      canvas.drawCircle(
-        center,
-        1.5,
-        Paint()..color = Colors.grey[500]!,
-      );
-      return;
-    }
-
-    if (pending) {
-      // Lighter, thinner ring: wind still loading.
-      final pendingPaint = Paint()
-        ..color = Colors.grey[400]!
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5;
-      canvas.drawCircle(center, circleRadius, pendingPaint);
-      return;
-    }
 
     // Draw circle outline only (no fill)
     final circlePaint = Paint()
@@ -279,28 +253,22 @@ class _WeatherStationPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WeatherStationPainter oldDelegate) {
-    return oldDelegate.windData != windData ||
-        oldDelegate.pending != pending ||
-        oldDelegate.noData != noData;
+    return oldDelegate.windData != windData;
   }
 }
 
-/// Dialog showing detailed weather station information.
-///
-/// For a Holfuy station this is where the wind is fetched, on demand - the only
-/// moment the app reads Holfuy for a reading. The dialog shows a loading state,
-/// then the reading, and reports it back so the marker behind it fills in too.
+/// Dialog showing detailed weather station information for providers whose
+/// reading is already attached to the station. Catalogue-only sources never
+/// reach it: a tap opens their page instead.
 class _WeatherStationDialog extends StatefulWidget {
   final WeatherStation station;
   final double maxWindSpeed;
   final double cautionWindSpeed;
-  final void Function(WindData wind)? onReadingLoaded;
 
   const _WeatherStationDialog({
     required this.station,
     required this.maxWindSpeed,
     required this.cautionWindSpeed,
-    this.onReadingLoaded,
   });
 
   @override
@@ -308,45 +276,7 @@ class _WeatherStationDialog extends StatefulWidget {
 }
 
 class _WeatherStationDialogState extends State<_WeatherStationDialog> {
-  WindData? _windData;
-
-  /// The outcome of the on-tap read, so the dialog can say *why* there is no
-  /// wind instead of reporting every outcome as "could not load".
-  HolfuyReading? _result;
-  bool _loading = false;
-
   WeatherStation get station => widget.station;
-
-  @override
-  void initState() {
-    super.initState();
-    _windData = station.windData;
-    // Holfuy is the one source whose wind is not already attached by the time
-    // the marker is drawn; asking for it here is the whole on-tap design.
-    if (_windData == null && station.source == WeatherStationSource.holfuy) {
-      _loadReading();
-    }
-  }
-
-  Future<void> _loadReading() async {
-    setState(() {
-      _loading = true;
-      _result = null;
-    });
-
-    final reading =
-        await HolfuyWeatherProvider.instance.requestReading(station.id);
-
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
-      _result = reading;
-      _windData = reading.wind;
-    });
-
-    final wind = reading.wind;
-    if (wind != null) widget.onReadingLoaded?.call(wind);
-  }
 
   String _getTimeAgo(DateTime timestamp) {
     final now = DateTime.now();
@@ -363,7 +293,7 @@ class _WeatherStationDialogState extends State<_WeatherStationDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final windData = _windData;
+    final windData = station.windData;
 
     return Dialog(
       backgroundColor: const Color(0xFF1E1E1E),
@@ -468,85 +398,20 @@ class _WeatherStationDialogState extends State<_WeatherStationDialog> {
                     ],
                   ),
                 ),
-              ] else if (_loading) ...[
-                const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      'Loading wind from Holfuy…',
-                      style: TextStyle(color: Colors.white70, fontSize: 13),
-                    ),
-                  ],
-                ),
-              ] else if (_result?.status == HolfuyReadingStatus.offline) ...[
-                _buildOfflineNotice(_result!),
               ] else ...[
-                Text(
-                  station.source == WeatherStationSource.holfuy
-                      ? "Couldn't reach Holfuy"
-                      : 'No wind data available',
-                  style: const TextStyle(color: Colors.white54, fontSize: 13),
+                const Text(
+                  'No wind data available',
+                  style: TextStyle(color: Colors.white54, fontSize: 13),
                 ),
               ],
               const SizedBox(height: 12),
-              // Attribution
+              // Station page and attribution
+              _buildPageAction(station),
               _buildAttribution(station),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  /// The station is up and telling us why it is silent.
-  ///
-  /// This is information, not an error: Holfuy stations are frequently
-  /// solar-powered and go flat for days ("Battery is empty! Waiting for Sun...").
-  /// Reporting that as "could not load" turns a working station into an app
-  /// failure.
-  Widget _buildOfflineNotice(HolfuyReading reading) {
-    final reason = reading.offlineReason;
-    final lastUpdate = reading.lastUpdate;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Row(
-          children: [
-            Icon(Icons.cloud_off, size: 14, color: Colors.orangeAccent),
-            SizedBox(width: 6),
-            Text(
-              'Station offline',
-              style: TextStyle(
-                color: Colors.orangeAccent,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-        if (reason != null) ...[
-          const SizedBox(height: 6),
-          Text(
-            reason,
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
-          ),
-        ],
-        if (lastUpdate != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            'Last update: $lastUpdate',
-            style: const TextStyle(color: Colors.white38, fontSize: 11),
-          ),
-        ],
-      ],
     );
   }
 
@@ -564,6 +429,62 @@ class _WeatherStationDialogState extends State<_WeatherStationDialog> {
           ),
         ),
       ],
+    );
+  }
+
+  /// "View page" and an explicit browser fallback for a station that has one.
+  Widget _buildPageAction(WeatherStation station) {
+    final provider = WeatherStationProviderRegistry.getProvider(station.source);
+    final onDemand = provider is OnDemandStationReader
+        ? provider as OnDemandStationReader
+        : null;
+    final url = onDemand?.stationPageUrl(station.id) ?? station.dataUrl;
+    if (url == null) return const SizedBox.shrink();
+
+    return Wrap(
+      spacing: 8,
+      children: [
+        TextButton.icon(
+          onPressed: () => _openStationPage(url, station),
+          icon: const Icon(Icons.public, size: 14),
+          label: const Text('View page'),
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            textStyle: const TextStyle(fontSize: 12),
+          ),
+        ),
+        TextButton(
+          onPressed: () => _openInBrowser(url),
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            textStyle: const TextStyle(fontSize: 12),
+          ),
+          child: const Text('Open in browser'),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openStationPage(String url, WeatherStation station) async {
+    if (StationPageScreen.isSupported) {
+      await StationPageScreen.open(
+        context,
+        url: url,
+        title: '${station.name ?? station.id} (${station.id})',
+      );
+      return;
+    }
+    await _openInBrowser(url);
+  }
+
+  Future<void> _openInBrowser(String url) async {
+    await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
     );
   }
 
