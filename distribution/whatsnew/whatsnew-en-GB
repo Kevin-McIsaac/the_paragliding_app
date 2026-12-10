@@ -1,7 +1,9 @@
-• Model names now include their region, such as ECMWF IFS (Europe).
+• Weather Underground stations now come from the shared
+  catalogue, so their positions and live wind appear with no
+  API key.
 
-• The forecast age now reads Updated 48m, so long model names stay
-  on one line.
+• Tap a Holfuy or Weather Underground station to open its page
+  full screen. The wind barb appears when the reading lands.
 
-• The refresh icon on the forecast attribution now reloads both the
-  best-match forecast and the model forecasts.
+• Station pages now scroll, and a page that loaded no longer
+  goes blank on a subresource error.
