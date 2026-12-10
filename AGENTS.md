@@ -23,6 +23,9 @@ for running the app - do not duplicate it here.
   and persists across runs - use `bin/dev_run.sh --reset` to start clean.
 - **Limitation**: no Linux implementation of `flutter_inappwebview`, so 3D map screens
   show a placeholder on desktop. Use an Android device/emulator for 3D work.
+- **Build load**: this VM has one virtual disk (`/dev/vdc`). Run one Flutter build at a
+  time. Do not run a workspace scan (`du`, `find`, a `glob` over the repo) during a build.
+  A disk queue stall freezes the whole harness for up to a minute.
 
 ## ✅ Testing & quality
 
