@@ -1,3 +1,4 @@
+import '../../data/models/station_reading.dart';
 import '../../data/models/wind_data.dart';
 
 /// Parses current wind for a WU PWS station from its public dashboard page.
@@ -23,6 +24,27 @@ class PwsPageReader {
 
   static String pageUrl(String stationId) =>
       _pageTemplate.replaceFirst('{id}', stationId);
+
+  /// One station page as the shared result: ok, offline, no data, or a
+  /// contract mismatch. [parsePage] stays the wind-only shortcut.
+  static StationReading parseReading(String html, {DateTime? now}) {
+    final wind = parsePage(html, now: now);
+    if (wind != null) return StationReading.ok(wind);
+
+    final widget = RegExp(r'<wind-widget-view[^>]*>', caseSensitive: false)
+        .firstMatch(html)
+        ?.group(0);
+    if (widget == null) return const StationReading.unavailable();
+    final status = _attr(widget, 'data-status');
+    final lastUpdate = _attr(html, 'data-obs-time-utc');
+    if (status != null && status != 'connected') {
+      return StationReading.offline(
+        reason: 'station reports $status',
+        lastUpdate: lastUpdate,
+      );
+    }
+    return StationReading.noData(lastUpdate: lastUpdate);
+  }
 
   /// Parse one station page into a reading, or null when the page does not
   /// carry a usable connected wind observation.

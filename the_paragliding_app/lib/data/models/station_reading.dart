@@ -16,6 +16,10 @@ enum StationReadingStatus {
   /// not activated. Not a failure, and not retryable by tapping again.
   offline,
 
+  /// The station answered "connected" but its page carries no wind values.
+  /// Calm or broken, this is not a fetch failure, and the marker stays an icon.
+  noData,
+
   /// The request failed, or the page did not match the contract (wrong units,
   /// unexpected markup). Worth retrying later.
   unavailable,
@@ -52,6 +56,9 @@ class StationReading {
           offlineReason: reason,
           lastUpdate: lastUpdate,
         );
+
+  const StationReading.noData({String? lastUpdate})
+      : this._(status: StationReadingStatus.noData, lastUpdate: lastUpdate);
 
   const StationReading.unavailable()
       : this._(status: StationReadingStatus.unavailable);

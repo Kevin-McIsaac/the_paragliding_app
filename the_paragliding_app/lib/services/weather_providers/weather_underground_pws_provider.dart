@@ -46,12 +46,7 @@ class WeatherUndergroundPwsProvider
       sourceTag: 'WU_PWS',
       pageUrl: PwsPageReader.pageUrl,
       parseUrl: PwsPageReader.pageUrl,
-      parse: (html) {
-        final wind = PwsPageReader.parsePage(html);
-        return wind == null
-            ? const StationReading.unavailable()
-            : StationReading.ok(wind);
-      },
+      parse: (html) => PwsPageReader.parseReading(html),
       minInterval: MapConstants.wuPwsPageMinRequestInterval,
       cacheTtl: MapConstants.wuMeasurementsCacheTTL,
     ),
@@ -101,9 +96,13 @@ class WeatherUndergroundPwsProvider
   Future<bool> isConfigured() => _catalogueAvailable();
 
   /// Refresh the catalogue at startup: a conditional check on the manifest and
-  /// the bundled country file, off the map path.
+  /// the bundled country file, off the map path. Clearing the memo lets a
+  /// transient first failure recover without a restart.
   @override
-  Future<void> warmCache() => _catalogue.warmCache();
+  Future<void> warmCache() async {
+    _catalogueMode = null;
+    await _catalogue.warmCache();
+  }
 
   /// Stations in [bounds] from the local catalogue, with cached readings
   /// attached. No network: an empty answer means the catalogue is unavailable

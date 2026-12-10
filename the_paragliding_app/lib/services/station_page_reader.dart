@@ -83,8 +83,9 @@ class StationPageReader {
   Future<void>? _queue;
   DateTime _lastRequestAt = DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// Swap in a client with canned responses. Used by tests and by providers
-  /// that forward their own test seam.
+  /// Swap in a client with canned responses. Used by tests and by the
+  /// providers that forward their own test seam, so it cannot be
+  /// `@visibleForTesting` without warning on that forwarding.
   set httpClientForTest(http.Client client) => _client = client;
 
   /// The page opened by the dialog's "View page" action.
@@ -163,10 +164,13 @@ class StationPageReader {
         // Deliberately not cached: a station that is flat today may be back
         // tomorrow, and tapping again is how a pilot finds out. Only a real
         // reading is worth remembering.
+        final tag = reading.status == StationReadingStatus.offline
+            ? 'STATION_PAGE_READING_OFFLINE'
+            : reading.status == StationReadingStatus.noData
+                ? 'STATION_PAGE_READING_NO_DATA'
+                : 'STATION_PAGE_READING_UNAVAILABLE';
         LoggingService.structured(
-          reading.status == StationReadingStatus.offline
-              ? 'STATION_PAGE_READING_OFFLINE'
-              : 'STATION_PAGE_READING_UNAVAILABLE',
+          tag,
           {
             'source': config.sourceTag,
             'station_id': stationId,
