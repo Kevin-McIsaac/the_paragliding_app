@@ -8,7 +8,7 @@ import '../../services/weather_providers/weather_station_provider.dart';
 import '../../services/logging_service.dart';
 import '../../services/weather_providers/weather_station_provider_registry.dart';
 import 'holfuy_marker.dart';
-import 'station_page_sheet.dart';
+import 'station_page_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Weather station marker showing wind direction and speed with barbed arrow
@@ -111,8 +111,8 @@ class WeatherStationMarker extends StatelessWidget {
     unawaited(_loadReading(provider));
 
     final url = provider.stationPageUrl(station.id);
-    if (StationPageSheet.isSupported) {
-      await StationPageSheet.show(
+    if (StationPageScreen.isSupported) {
+      await StationPageScreen.open(
         context,
         url: url,
         title: '${station.name ?? station.id} (${station.id})',
@@ -470,8 +470,8 @@ class _WeatherStationDialogState extends State<_WeatherStationDialog> {
   }
 
   Future<void> _openStationPage(String url, WeatherStation station) async {
-    if (StationPageSheet.isSupported) {
-      await StationPageSheet.show(
+    if (StationPageScreen.isSupported) {
+      await StationPageScreen.open(
         context,
         url: url,
         title: '${station.name ?? station.id} (${station.id})',
