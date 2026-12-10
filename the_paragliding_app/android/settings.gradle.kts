@@ -18,12 +18,27 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    // AGP 9 is blocked by flutter_inappwebview_android 1.1.3, which still uses
-    // the removed proguard-android.txt. Flutter 3.47 warns that AGP 8 support
-    // will be dropped, so move to 9.1.0 once that plugin ships a fix. Then
-    // receive_sharing_intent can go back to 1.9.x (it needs compileSdk 37).
-    id("com.android.application") version "8.13.2" apply false
+    // Flutter 3.47 supports AGP 9 from 9.0.1 and Gradle 9 from 9.1.0, and
+    // warns below those. 9.1.0 is Flutter's own template version.
+    id("com.android.application") version "9.1.0" apply false
     id("org.jetbrains.kotlin.android") version "2.4.0" apply false
 }
 
 include(":app")
+
+// flutter_inappwebview_android 1.1.3 still asks AGP for proguard-android.txt,
+// which AGP 9 removed, so the module fails to configure before anything else
+// runs. Point that one module at a patched copy of its own build script until
+// a stable release uses proguard-android-optimize.txt. This is a no-op once
+// the plugin stops referencing proguard-android.txt.
+// Upstream: https://github.com/pichillilorenzo/flutter_inappwebview/issues/2765
+findProject(":flutter_inappwebview_android")?.let { plugin ->
+    val original = plugin.projectDir.resolve("build.gradle")
+    val removedFile = "proguard-android.txt"
+    if (original.isFile && original.readText().contains(removedFile)) {
+        val patched = File(settingsDir, "build/plugin-patches/flutter_inappwebview_android.gradle")
+        patched.parentFile.mkdirs()
+        patched.writeText(original.readText().replace(removedFile, "proguard-android-optimize.txt"))
+        plugin.buildFileName = plugin.projectDir.toPath().relativize(patched.toPath()).toString()
+    }
+}
