@@ -36,6 +36,14 @@ import '../../services/openaip_service.dart';
 import '../../services/database_service.dart';
 import '../../services/pge_sites_database_service.dart';
 import '../../services/app_initialization_service.dart';
+import '../../data/models/live_pilot_position.dart';
+import '../../data/models/live_pilot_snapshot.dart';
+import '../../data/models/pilot_source.dart';
+import '../../data/models/tracked_pilot.dart';
+import '../../services/live_pilot_poller.dart';
+import '../../services/skylines/skylines_api_client.dart';
+import '../../utils/live_pilot_utils.dart';
+import '../widgets/live_pilots_panel.dart';
 import '../widgets/common/app_search_field.dart';
 import '../widgets/common/site_search_result_tile.dart';
 import '../../services/site_bounds_loader_v2.dart';
@@ -144,6 +152,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   // showed a ticked box over an empty map.
   static const String _forecastEnabledKey = 'nearby_sites_forecast_enabled';
   static const String _weatherStationsEnabledKey = 'nearby_sites_weather_stations_enabled';
+  static const String _livePilotsEnabledKey = 'nearby_sites_live_pilots_enabled';
+  static const String _livePilotRadiusKey = 'nearby_sites_live_pilot_radius_km';
+  static const double _livePilotsPanelWidth = 250;
 
   // Bounds-based loading state using MapBoundsManager
   LatLngBounds? _currentBounds;
@@ -204,6 +215,26 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   bool _forecastActuallyCallingApi = false; // Track if forecast API is being called
   bool _forecastHasError = false; // Track if forecast API call failed
 
+  // Live pilot overlay state
+  bool _livePilotsEnabled = true;
+  bool _showLivePilotsPanel = false;
+  double _livePilotRadiusKm = defaultLivePilotRadiusKm;
+  int? _selectedLivePilotId;
+  List<TrackedPilot> _trackedPilots = [];
+  final Map<int, SkyLinesLatestFix> _liveLatestFixes = {};
+  final Map<int, SkyLinesProfile> _liveProfiles = {};
+  final Map<int, List<LivePilotTrackPoint>> _liveTracks = {};
+  final Set<int> _livePilotVisibleIds = {};
+  final Map<int, double> _lastValidSpeeds = {};
+  double _detectionSpeedThresholdKmh =
+      PreferencesHelper.defaultDetectionSpeedThreshold;
+  final ValueNotifier<LatLng?> _livePilotMapCenter = ValueNotifier(null);
+  bool _liveDataLoaded = false;
+  SkyLinesApiClient? _skyLinesClient;
+  LivePilotPoller? _livePilotPoller;
+  bool _appInForeground = true;
+  bool _livePilotWarningShown = false;
+
   // Favorites state, in menu order - see groupFavorites.
   List<FavoriteRow> _favoriteRows = [];
 
@@ -213,6 +244,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     WidgetsBinding.instance.addObserver(this);
     _loadPreferences();
     _loadFilterSettings();
+    _initializeLivePilots();
     _loadWindPreferences();
     _updateActiveFiltersState(); // Initialize the cached active filters state
     _loadData();
@@ -331,6 +363,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     _searchDebounce?.cancel(); // Clean up search debounce timer
     _searchController.dispose(); // Dispose search controller
     _searchFocusNode.dispose(); // Dispose search focus node
+    _livePilotPoller?.stop();
+    _skyLinesClient?.close();
+    _livePilotMapCenter.dispose();
     _mapController.dispose(); // Dispose map controller
     super.dispose();
   }
@@ -338,6 +373,14 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed) {
+      _appInForeground = true;
+      _restartLivePilotPolling();
+      unawaited(_refreshLiveSpeedThreshold());
+    } else {
+      _appInForeground = false;
+      _livePilotPoller?.stop();
+    }
     if (state == AppLifecycleState.resumed) {
       // Check if any cached forecasts are stale
       final stats = WeatherService.instance.getCacheStats();
@@ -465,6 +508,417 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       }
     } catch (e) {
       LoggingService.error('Failed to load preferences', e);
+    }
+  }
+
+  Future<void> _initializeLivePilots() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final enabled = prefs.getBool(_livePilotsEnabledKey) ?? true;
+      final radius = _validLivePilotRadius(
+        prefs.getDouble(_livePilotRadiusKey) ?? defaultLivePilotRadiusKm,
+      );
+      final speedThreshold =
+          await PreferencesHelper.getDetectionSpeedThreshold();
+      final pilots = await DatabaseService.instance.getTrackedPilots();
+      if (!mounted) return;
+
+      setState(() {
+        _livePilotsEnabled = enabled;
+        _livePilotRadiusKm = radius;
+        _detectionSpeedThresholdKmh = speedThreshold;
+        _trackedPilots = pilots;
+        _lastValidSpeeds.clear();
+        _seedLastValidSpeeds(pilots);
+        final nextVisible = _computeVisibleLivePilotIds();
+        _livePilotVisibleIds
+          ..clear()
+          ..addAll(nextVisible);
+      });
+      _restartLivePilotPolling();
+    } catch (error, stackTrace) {
+      LoggingService.error('Failed to initialize live pilots', error, stackTrace);
+    }
+  }
+
+  double _validLivePilotRadius(double value) {
+    return livePilotRadiusChoicesKm.contains(value)
+        ? value
+        : defaultLivePilotRadiusKm;
+  }
+
+  void _seedLastValidSpeeds(Iterable<TrackedPilot> pilots) {
+    for (final pilot in pilots) {
+      final skylineId = pilot.skyLinesUserId;
+      final speed = pilot.lastPosition?.groundspeedKmh;
+      if (skylineId != null && speed != null) {
+        _lastValidSpeeds.putIfAbsent(skylineId, () => speed);
+      }
+    }
+  }
+
+  Future<void> _refreshLiveSpeedThreshold() async {
+    try {
+      final threshold = await PreferencesHelper.getDetectionSpeedThreshold();
+      if (!mounted || threshold == _detectionSpeedThresholdKmh) return;
+      setState(() => _detectionSpeedThresholdKmh = threshold);
+    } catch (error, stackTrace) {
+      LoggingService.error(
+        'Failed to load the live speed threshold',
+        error,
+        stackTrace,
+      );
+    }
+  }
+
+  void _restartLivePilotPolling() {
+    _livePilotPoller?.stop();
+    _livePilotPoller = null;
+    if (!_livePilotsEnabled || !_appInForeground) return;
+
+    final ids = _trackedPilots
+        .map((pilot) => pilot.skyLinesUserId)
+        .whereType<int>()
+        .toSet()
+        .toList()
+      ..sort();
+
+    _skyLinesClient ??= SkyLinesApiClient();
+    final poller = LivePilotPoller(
+      client: _skyLinesClient!,
+      userIds: ids,
+      onUpdate: _onLivePilotUpdate,
+      onError: _onLivePilotError,
+    );
+    _livePilotPoller = poller;
+    poller.start();
+  }
+
+  LivePilotPosition? _positionForFilterPilot(
+    TrackedPilot pilot,
+    DateTime now,
+  ) {
+    final skylineId = pilot.skyLinesUserId;
+    if (skylineId == null) return null;
+    final fix = _liveLatestFixes[skylineId];
+    if (fix == null) return pilot.lastPosition;
+    return LivePilotPosition(
+      pilotId: pilot.id,
+      source: PilotSource.skyLines,
+      sourceId: skylineId.toString(),
+      latitude: fix.latitude,
+      longitude: fix.longitude,
+      altitudeMeters: fix.altitudeMeters,
+      groundspeedKmh: fix.groundspeedKmh,
+      headingDegrees: fix.headingDegrees,
+      reportedAt: fix.reportedAt,
+      savedAt: now,
+      trackingDelayMinutes: _liveProfiles[skylineId]?.trackingDelayMinutes ??
+          pilot.lastPosition?.trackingDelayMinutes ??
+          0,
+    );
+  }
+
+  Set<int> _computeVisibleLivePilotIds() {
+    if (!_livePilotsEnabled) return {};
+    if (_trackedPilots.isEmpty) return {};
+    final center = _mapCenterPosition;
+    if (center == null) return {};
+
+    final now = DateTime.now().toUtc();
+    final result = <int>{};
+    for (final pilot in _trackedPilots) {
+      final skylineId = pilot.skyLinesUserId;
+      if (skylineId == null) continue;
+      final position = _positionForFilterPilot(pilot, now);
+      if (position == null) continue;
+      final distanceKm = livePilotDistanceKm(
+        center.latitude,
+        center.longitude,
+        position.latitude,
+        position.longitude,
+      );
+      if (distanceKm <= _livePilotRadiusKm) result.add(skylineId);
+    }
+    return result;
+  }
+
+  void _refreshVisibleLivePilotIds() {
+    if (!mounted) return;
+    final next = _computeVisibleLivePilotIds();
+    final selected = _selectedLivePilotId;
+    final selectionVisible = selected == null || next.contains(selected);
+    if (next.length == _livePilotVisibleIds.length &&
+        next.containsAll(_livePilotVisibleIds) &&
+        selectionVisible) {
+      return;
+    }
+    setState(() {
+      _livePilotVisibleIds
+        ..clear()
+        ..addAll(next);
+      if (!selectionVisible) {
+        _selectedLivePilotId = null;
+      }
+    });
+  }
+
+  List<LivePilotSnapshot> _buildLivePilotSnapshots(DateTime now) {
+    if (_trackedPilots.isEmpty) return const [];
+
+    final snapshots = <LivePilotSnapshot>[];
+    for (final pilot in _trackedPilots) {
+      final skylineId = pilot.skyLinesUserId;
+      if (skylineId == null) continue;
+      final position = _positionForFilterPilot(pilot, now);
+      if (position == null) continue;
+      final profile = _liveProfiles[skylineId];
+      final lastValidSpeedKmh =
+          _lastValidSpeeds[skylineId] ?? position.groundspeedKmh;
+      snapshots.add(LivePilotSnapshot(
+        pilotId: skylineId,
+        displayName: pilot.displayName,
+        isFiltered: true,
+        isLanded: livePilotIsLanded(
+          lastValidSpeedKmh,
+          _detectionSpeedThresholdKmh,
+        ),
+        skyLinesUserId: skylineId,
+        position: position,
+        track: _liveTracks[skylineId] ?? const <LivePilotTrackPoint>[],
+        now: now,
+        trackingDelayMinutes:
+            profile?.trackingDelayMinutes ?? position.trackingDelayMinutes,
+        lastValidSpeedKmh: lastValidSpeedKmh,
+      ));
+    }
+    return snapshots;
+  }
+
+  /// Snapshots for every current SkyLines fix, regardless of the filter.
+  List<LivePilotSnapshot> _buildAllLivePilotSnapshots(DateTime now) {
+    final snapshots = <LivePilotSnapshot>[];
+    for (final fix in _liveLatestFixes.values) {
+      final skylineId = fix.userId;
+      final delay = _liveProfiles[skylineId]?.trackingDelayMinutes ?? 0;
+      final position = LivePilotPosition(
+        pilotId: skylineId,
+        source: PilotSource.skyLines,
+        sourceId: skylineId.toString(),
+        latitude: fix.latitude,
+        longitude: fix.longitude,
+        altitudeMeters: fix.altitudeMeters,
+        groundspeedKmh: fix.groundspeedKmh,
+        headingDegrees: fix.headingDegrees,
+        reportedAt: fix.reportedAt,
+        savedAt: now,
+        trackingDelayMinutes: delay,
+      );
+      final lastValidSpeedKmh =
+          _lastValidSpeeds[skylineId] ?? fix.groundspeedKmh;
+      snapshots.add(LivePilotSnapshot(
+        pilotId: skylineId,
+        displayName:
+            fix.pilotName.isEmpty ? 'SkyLines $skylineId' : fix.pilotName,
+        isFiltered: false,
+        isLanded: livePilotIsLanded(
+          lastValidSpeedKmh,
+          _detectionSpeedThresholdKmh,
+        ),
+        skyLinesUserId: skylineId,
+        position: position,
+        track: _liveTracks[skylineId] ?? const <LivePilotTrackPoint>[],
+        now: now,
+        trackingDelayMinutes: delay,
+        lastValidSpeedKmh: lastValidSpeedKmh,
+      ));
+    }
+    return snapshots;
+  }
+
+  void _onLivePilotUpdate(SkyLinesLiveUpdate update) {
+    if (!mounted) return;
+    unawaited(_refreshLiveSpeedThreshold());
+    final now = DateTime.now().toUtc();
+    final toSave = <LivePilotPosition>[];
+
+    if (_trackedPilots.isNotEmpty) {
+      for (final pilot in _trackedPilots) {
+        final skylineId = pilot.skyLinesUserId;
+        if (skylineId == null) continue;
+        final fix = update.latestFixes[skylineId];
+        if (fix == null) continue;
+        final delay = update.profiles[skylineId]?.trackingDelayMinutes ??
+            pilot.lastPosition?.trackingDelayMinutes ??
+            0;
+        toSave.add(LivePilotPosition(
+          pilotId: pilot.id,
+          source: PilotSource.skyLines,
+          sourceId: skylineId.toString(),
+          latitude: fix.latitude,
+          longitude: fix.longitude,
+          altitudeMeters: fix.altitudeMeters,
+          groundspeedKmh: fix.groundspeedKmh,
+          headingDegrees: fix.headingDegrees,
+          reportedAt: fix.reportedAt,
+          savedAt: now,
+          trackingDelayMinutes: delay,
+        ));
+      }
+    }
+
+    _livePilotWarningShown = false;
+    setState(() {
+      for (final entry in update.latestFixes.entries) {
+        final speed = entry.value.groundspeedKmh;
+        if (speed != null) {
+          _lastValidSpeeds[entry.key] = speed;
+        }
+      }
+      _liveLatestFixes
+        ..clear()
+        ..addAll(update.latestFixes);
+      _liveTracks
+        ..clear()
+        ..addAll(update.tracks);
+      _liveProfiles
+        ..clear()
+        ..addAll(update.profiles);
+      _liveDataLoaded = true;
+      final nextVisible = _computeVisibleLivePilotIds();
+      _livePilotVisibleIds
+        ..clear()
+        ..addAll(nextVisible);
+      final selected = _selectedLivePilotId;
+      if (selected != null && !nextVisible.contains(selected)) {
+        _selectedLivePilotId = null;
+      }
+    });
+
+    for (final position in toSave) {
+      unawaited(_saveLivePilotPosition(position));
+    }
+  }
+
+  Future<void> _saveLivePilotPosition(LivePilotPosition position) async {
+    try {
+      await DatabaseService.instance.saveLivePilotPosition(position);
+    } catch (error, stackTrace) {
+      LoggingService.error('Failed to save live pilot position', error, stackTrace);
+    }
+  }
+
+  void _onLivePilotError(Object error) {
+    if (!mounted) return;
+    setState(() {});
+    if (_livePilotWarningShown) return;
+    _livePilotWarningShown = true;
+    LoggingService.warning('SkyLines live poll failed: $error');
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('SkyLines is unavailable. Showing the last known positions.'),
+      ),
+    );
+  }
+
+  void _onLivePilotSelected(int pilotId) {
+    if (!_livePilotsEnabled || !_livePilotVisibleIds.contains(pilotId)) return;
+    setState(() {
+      _selectedLivePilotId = pilotId;
+    });
+  }
+
+  void _onMapBlankTap() {
+    if (_selectedLivePilotId == null) return;
+    setState(() {
+      _selectedLivePilotId = null;
+    });
+    _refreshVisibleLivePilotIds();
+  }
+
+  void _toggleLivePilotsPanel() {
+    setState(() => _showLivePilotsPanel = !_showLivePilotsPanel);
+  }
+
+  void _closeLivePilotsPanel() {
+    if (!_showLivePilotsPanel) return;
+    setState(() => _showLivePilotsPanel = false);
+  }
+
+  Future<void> _setLivePilotsEnabledFromPanel(bool enabled) async {
+    if (enabled == _livePilotsEnabled) return;
+    setState(() {
+      _livePilotsEnabled = enabled;
+      if (!enabled) {
+        _showLivePilotsPanel = false;
+        _selectedLivePilotId = null;
+        _livePilotVisibleIds.clear();
+      }
+    });
+    _restartLivePilotPolling();
+    if (enabled) _refreshVisibleLivePilotIds();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_livePilotsEnabledKey, enabled);
+    LoggingService.action('LivePilots', 'visibility', {'enabled': enabled});
+  }
+
+  Future<void> _setLivePilotRadiusFromPanel(double radius) async {
+    if (radius == _livePilotRadiusKm) return;
+    setState(() => _livePilotRadiusKm = radius);
+    _refreshVisibleLivePilotIds();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_livePilotRadiusKey, radius);
+    LoggingService.action('LivePilots', 'radius', {'radius_km': radius});
+  }
+
+  void _onLivePilotSelectedFromPanel(int pilotId) {
+    if (!_livePilotsEnabled || !_liveLatestFixes.containsKey(pilotId)) return;
+    setState(() => _selectedLivePilotId = pilotId);
+  }
+
+  Widget _buildLivePilotsPanel({required bool isSheet}) {
+    final now = DateTime.now().toUtc();
+    return LivePilotsPanel(
+      key: const ValueKey('live_pilots_panel'),
+      livePilots: _buildAllLivePilotSnapshots(now),
+      mapCenter: _livePilotMapCenter,
+      livePilotsEnabled: _livePilotsEnabled,
+      radiusKm: _livePilotRadiusKm,
+      speedThresholdKmh: _detectionSpeedThresholdKmh,
+      isSheet: isSheet,
+      onClose: _closeLivePilotsPanel,
+      onLivePilotsEnabledChanged: (value) {
+        _setLivePilotsEnabledFromPanel(value);
+      },
+      onRadiusChanged: (value) {
+        _setLivePilotRadiusFromPanel(value);
+      },
+      onPilotSelected: _onLivePilotSelectedFromPanel,
+      onFiltersChanged: () {
+        _reloadTrackedPilots();
+      },
+    );
+  }
+
+  Future<void> _reloadTrackedPilots() async {
+    try {
+      final pilots = await DatabaseService.instance.getTrackedPilots();
+      if (!mounted) return;
+      _seedLastValidSpeeds(pilots);
+      setState(() {
+        _trackedPilots = pilots;
+        final nextVisible = _computeVisibleLivePilotIds();
+        _livePilotVisibleIds
+          ..clear()
+          ..addAll(nextVisible);
+        final selected = _selectedLivePilotId;
+        if (selected != null && !nextVisible.contains(selected)) {
+          _selectedLivePilotId = null;
+        }
+      });
+      _restartLivePilotPolling();
+    } catch (error, stackTrace) {
+      LoggingService.error('Failed to reload tracked pilots', error, stackTrace);
     }
   }
 
@@ -1335,6 +1789,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
 
       // Set initial map center based on user's flight sites
       _mapCenterPosition = await _getInitialMapCenter();
+      _livePilotMapCenter.value = _mapCenterPosition;
 
       // Sites will be loaded dynamically via bounds-based loading
       // Initialize empty structure
@@ -1500,6 +1955,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
 
       // Explicitly center map on user location (only when user requests it)
       _mapCenterPosition = userLocation;
+      _livePilotMapCenter.value = userLocation;
       _mapController.move(userLocation, MapConstants.minForecastZoom);
 
       final bounds = LatLngBounds(
@@ -1552,6 +2008,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     setState(() {
       _mapCenterPosition = newCenter;
     });
+    _livePilotMapCenter.value = newCenter;
 
     // Use the MapController to move the map
     _mapController.move(newCenter, 14.0);
@@ -1578,6 +2035,10 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
 
     // Always update center position for map refresh (captures pans AND zooms)
     _mapCenterPosition = newCenter;
+    _livePilotMapCenter.value = newCenter;
+    if (_livePilotsEnabled) {
+      _refreshVisibleLivePilotIds();
+    }
 
     // Update zoom overlay in real-time (also set map ready on first call)
     if (!_mapReady || _currentZoom != currentZoom) {
@@ -1731,7 +2192,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
 
       if (!mounted) return;
 
-      showDialog(
+      await showDialog<String>(
         context: context,
         barrierColor: Colors.black54,
         builder: (context) => _DraggableFilterDialog(
@@ -1823,7 +2284,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       await prefs.setBool('weather_provider_${WeatherStationSource.bom.name}_enabled', bomEnabled);
       await prefs.setBool('weather_provider_${WeatherStationSource.weatherUndergroundPws.name}_enabled', wundergroundPwsEnabled);
       await prefs.setBool('weather_provider_${WeatherStationSource.holfuy.name}_enabled', holfuyEnabled);
-
       // Handle sites visibility changes
       if (!sitesEnabled && previousSitesEnabled) {
         // Sites were disabled - clear displayed sites and reset the bounds key
@@ -2015,6 +2475,21 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
 
   @override
   Widget build(BuildContext context) {
+    final isNarrow = MediaQuery.sizeOf(context).width < 600;
+    final livePilotSnapshots = _buildLivePilotSnapshots(DateTime.now().toUtc());
+    final visibleLivePilots = _livePilotsEnabled
+        ? livePilotSnapshots
+            .where((snapshot) => _livePilotVisibleIds.contains(snapshot.pilotId))
+            .toList()
+        : const <LivePilotSnapshot>[];
+    final filterActive = _trackedPilots.isNotEmpty;
+    final showNoLiveFilterMatch = shouldShowNoLiveFilterNotice(
+      livePilotsEnabled: _livePilotsEnabled,
+      filterActive: filterActive,
+      liveDataLoaded: _liveDataLoaded,
+      hasMapCenter: _mapCenterPosition != null,
+      hasVisiblePilots: visibleLivePilots.isNotEmpty,
+    );
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sites'),
@@ -2031,6 +2506,11 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Live Pilots',
+            onPressed: _toggleLivePilotsPanel,
+            icon: const Icon(Icons.paragliding),
+          ),
           // Favorites PopupMenuButton
           PopupMenuButton<ParaglidingSite>(
             icon: const Icon(Icons.favorite),
@@ -2172,12 +2652,81 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
                             }
                           },
                           weatherStationsEnabled: _weatherStationsEnabled,
+                          livePilotsEnabled: _livePilotsEnabled,
+                          livePilots: visibleLivePilots,
+                          livePilotMapCenter: _livePilotMapCenter,
+                          selectedLivePilotId: _selectedLivePilotId,
+                          onLivePilotSelected: _onLivePilotSelected,
+                          onMapBlankTap: _onMapBlankTap,
                           onBoundsChanged: _onBoundsChanged,
                           showUserLocation: true,
                           isLocationLoading: _activeLoadingOperations.contains(LoadingOperation.location),
                           initialCenter: _mapCenterPosition,
                           initialZoom: _currentZoom,
                         ),
+
+                        if (showNoLiveFilterMatch)
+                          Positioned(
+                            top: 12,
+                            left: _showLivePilotsPanel && !isNarrow
+                                ? _livePilotsPanelWidth + 16
+                                : 16,
+                            right: 16,
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: Container(
+                                key: const ValueKey('live_pilot_no_match'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xEE0E141B),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.16),
+                                  ),
+                                ),
+                                child: Text(
+                                  'No filtered pilots are live in '
+                                  '${_livePilotRadiusKm.round()} km.',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+
+                        if (_showLivePilotsPanel && !isNarrow)
+                          Positioned(
+                            left: 0,
+                            top: 0,
+                            bottom: 0,
+                            width: _livePilotsPanelWidth,
+                            child: ClipRRect(
+                              borderRadius: const BorderRadius.horizontal(
+                                right: Radius.circular(16),
+                              ),
+                              child: _buildLivePilotsPanel(isSheet: false),
+                            ),
+                          ),
+                        if (_showLivePilotsPanel && isNarrow)
+                          Positioned.fill(
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: FractionallySizedBox(
+                                heightFactor: 0.62,
+                                child: ClipRRect(
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(16),
+                                  ),
+                                  child: _buildLivePilotsPanel(isSheet: true),
+                                ),
+                              ),
+                            ),
+                          ),
 
                         // Auto-dismissing location notification
                         if (_showLocationNotification)

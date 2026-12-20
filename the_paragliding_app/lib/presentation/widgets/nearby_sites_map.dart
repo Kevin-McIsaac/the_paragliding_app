@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
@@ -7,6 +8,7 @@ import '../../data/models/paragliding_site.dart';
 import '../../data/models/wind_data.dart';
 import '../../data/models/flyability_status.dart';
 import '../../data/models/weather_station.dart';
+import '../../data/models/live_pilot_snapshot.dart';
 import '../../services/logging_service.dart';
 import '../../utils/map_calculation_utils.dart';
 import '../../utils/map_constants.dart';
@@ -16,6 +18,7 @@ import '../models/site_marker_presentation.dart';
 import 'common/base_map_widget.dart';
 import 'common/map_overlays.dart';
 import 'common/user_location_marker.dart';
+import 'live_pilot_marker.dart';
 import 'weather_station_marker.dart';
 
 /// Clean implementation of nearby sites map using BaseMapWidget architecture
@@ -45,6 +48,12 @@ class NearbySitesMap extends BaseMapWidget {
   /// the marker reflects the wind the dialog just loaded.
   final void Function(String stationKey, WindData wind)? onStationReading;
   final bool weatherStationsEnabled;
+  final bool livePilotsEnabled;
+  final List<LivePilotSnapshot> livePilots;
+  final ValueListenable<LatLng?>? livePilotMapCenter;
+  final int? selectedLivePilotId;
+  final ValueChanged<int>? onLivePilotSelected;
+  final VoidCallback? onMapBlankTap;
   final int airspaceDataVersion; // Increment to trigger airspace reload
   final int sitesDataVersion; // Increment to trigger sites reload
 
@@ -71,6 +80,12 @@ class NearbySitesMap extends BaseMapWidget {
     this.stationWindData = const {},
     this.onStationReading,
     this.weatherStationsEnabled = true,
+    this.livePilotsEnabled = false,
+    this.livePilots = const [],
+    this.livePilotMapCenter,
+    this.selectedLivePilotId,
+    this.onLivePilotSelected,
+    this.onMapBlankTap,
     this.airspaceDataVersion = 0,
     this.sitesDataVersion = 0,
     super.height = 400,
@@ -220,6 +235,7 @@ class _NearbySitesMapState extends BaseMapState<NearbySitesMap> {
 
     // Call parent to handle airspace interaction
     super.onMapTap(tapPosition, point);
+    widget.onMapBlankTap?.call();
   }
 
   void _onSiteMarkerTap(ParaglidingSite site) {
@@ -428,6 +444,20 @@ class _NearbySitesMapState extends BaseMapState<NearbySitesMap> {
       );
     }
 
+    // Live pilots draw above the other map layers. The screen already applied
+    // the area filter and included the selected pilot.
+    if (widget.livePilotsEnabled && widget.livePilots.isNotEmpty) {
+      final lines = _buildLivePilotPolylines();
+      if (lines.isNotEmpty) {
+        layers.add(PolylineLayer(polylines: lines));
+      }
+      final startMarkers = _buildLivePilotStartMarkers();
+      if (startMarkers.isNotEmpty) {
+        layers.add(MarkerLayer(markers: startMarkers));
+      }
+      layers.add(MarkerLayer(markers: _buildLivePilotMarkers()));
+    }
+
     return layers;
   }
 
@@ -453,6 +483,84 @@ class _NearbySitesMapState extends BaseMapState<NearbySitesMap> {
         ),
       );
     }).toList();
+  }
+
+  /// The selected pilot's full track. Other pilots show markers only.
+  List<Polyline> _buildLivePilotPolylines() {
+    final selectedId = widget.selectedLivePilotId;
+    if (selectedId == null) return const [];
+    for (final snapshot in widget.livePilots) {
+      if (snapshot.pilotId != selectedId) continue;
+      final points = snapshot.track;
+      if (points.length < 2) return const [];
+      return [
+        Polyline(
+          points: points
+              .map((point) => LatLng(point.latitude, point.longitude))
+              .toList(),
+          strokeWidth: 4,
+          color: LivePilotMarker.accent,
+          borderColor: Colors.white.withValues(alpha: 0.86),
+          borderStrokeWidth: 2,
+          pattern: const StrokePattern.solid(),
+        ),
+      ];
+    }
+    return const [];
+  }
+
+  List<Marker> _buildLivePilotStartMarkers() {
+    final selectedId = widget.selectedLivePilotId;
+    if (selectedId == null) return const [];
+
+    for (final snapshot in widget.livePilots) {
+      if (snapshot.pilotId != selectedId || snapshot.track.isEmpty) continue;
+      final start = snapshot.track.first;
+      return [
+        Marker(
+          point: LatLng(start.latitude, start.longitude),
+          width: 13,
+          height: 13,
+          child: Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white,
+              border: Border.all(color: LivePilotMarker.accent, width: 2.5),
+            ),
+          ),
+        ),
+      ];
+    }
+    return const [];
+  }
+
+  List<Marker> _buildLivePilotMarkers() {
+    final selectedId = widget.selectedLivePilotId;
+    final ordered = <LivePilotSnapshot>[...widget.livePilots]
+      ..sort((a, b) {
+        final aSelected = a.pilotId == selectedId ? 1 : 0;
+        final bSelected = b.pilotId == selectedId ? 1 : 0;
+        return aSelected.compareTo(bSelected);
+      });
+
+    final markers = <Marker>[];
+    for (final snapshot in ordered) {
+      final position = snapshot.position;
+      if (position == null) continue;
+      final selected = snapshot.pilotId == selectedId;
+      markers.add(Marker(
+        point: LatLng(position.latitude, position.longitude),
+        width: livePilotMarkerWidth,
+        height: livePilotMarkerHeight,
+        child: LivePilotMarker(
+          snapshot: snapshot,
+          selected: selected,
+          mapCenter: widget.livePilotMapCenter,
+          onTap: () => widget.onLivePilotSelected?.call(snapshot.pilotId),
+        ),
+      ));
+    }
+    return markers;
   }
 
   @override
