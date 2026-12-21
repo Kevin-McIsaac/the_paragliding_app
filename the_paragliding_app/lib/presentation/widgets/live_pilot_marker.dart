@@ -5,15 +5,15 @@ import 'package:latlong2/latlong.dart' show LatLng;
 import '../../data/models/live_pilot_snapshot.dart';
 import '../../utils/live_pilot_descriptor.dart';
 import '../../utils/live_pilot_utils.dart';
-import 'live_pilot_canopy.dart';
+import 'live_pilot_initial.dart';
 
-const double livePilotMarkerWidth = 190;
-const double livePilotMarkerHeight = 110;
+const double livePilotMarkerWidth = 48;
+const double livePilotMarkerHeight = 48;
 
-/// The map mark for one live pilot.
+/// The icon-only map mark for one live pilot.
 ///
-/// The marker uses the status-coloured canopy and always draws its
-/// two-line descriptor below the canopy.
+/// The mark uses the status-coloured square with the pilot's two-letter
+/// initial. It has no text label. A selected pilot gets an accent ring.
 class LivePilotMarker extends StatelessWidget {
   const LivePilotMarker({
     super.key,
@@ -69,74 +69,20 @@ class LivePilotMarker extends StatelessWidget {
         child: SizedBox(
           width: livePilotMarkerWidth,
           height: livePilotMarkerHeight,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 60,
-                height: 60,
-                child: Center(
-                  child: LivePilotCanopy(
-                    color: descriptor.statusColor,
-                    size: livePilotCanopyMapSize,
-                  ),
-                ),
-              ),
-              _PilotLabel(descriptor: descriptor, selected: selected),
-            ],
+          child: Container(
+            alignment: Alignment.center,
+            decoration: selected
+                ? BoxDecoration(
+                    border: Border.all(color: accent, width: 2.5),
+                    borderRadius: BorderRadius.circular(12),
+                  )
+                : null,
+            child: LivePilotInitial(
+              initials: descriptor.initials,
+              color: descriptor.statusColor,
+              size: livePilotInitialMapSize,
+            ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PilotLabel extends StatelessWidget {
-  const _PilotLabel({required this.descriptor, required this.selected});
-
-  final LivePilotDescriptor descriptor;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicWidth(
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.65),
-          borderRadius: BorderRadius.circular(4),
-          border: selected ? Border.all(color: Colors.white, width: 1.2) : null,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              descriptor.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                height: 1.05,
-              ),
-            ),
-            Text(
-              descriptor.metrics,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w400,
-                height: 1.05,
-              ),
-            ),
-          ],
         ),
       ),
     );

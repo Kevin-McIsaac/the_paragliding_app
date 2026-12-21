@@ -17,7 +17,7 @@ import '../../services/skylines/skylines_api_client.dart';
 import '../../utils/live_pilot_descriptor.dart';
 import '../../utils/live_pilot_utils.dart';
 import 'common/app_search_field.dart';
-import 'live_pilot_canopy.dart';
+import 'live_pilot_initial.dart';
 
 /// The narrow Live Pilots panel. It contains the live list, filter controls,
 /// and a compact search for adding SkyLines users.
@@ -752,63 +752,56 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        width: 48,
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1, right: 8),
+                        child: LivePilotInitial(
+                          initials: row.descriptor.initials,
+                          color: row.descriptor.statusColor,
+                          size: livePilotInitialPanelSize,
+                        ),
+                      ),
+                      Expanded(
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 1),
-                              child: LivePilotCanopy(
-                                color: row.descriptor.statusColor,
-                                size: livePilotCanopyPanelSize,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Flexible(
+                                Expanded(
                                   child: Text(
-                                    row.descriptor.distanceLabel,
+                                    row.descriptor.name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      color: theme.colorScheme.onSurfaceVariant,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
                                     ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  row.descriptor.distanceLabel,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color:
+                                        theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                                 if (bearing != null)
                                   Padding(
-                                    padding: const EdgeInsets.only(left: 1),
+                                    padding: const EdgeInsets.only(left: 2),
                                     child: Transform.rotate(
                                       angle: bearing * math.pi / 180,
                                       child: Icon(
                                         Icons.arrow_upward,
-                                        size: 9,
+                                        size: 10,
                                         color:
                                             theme.colorScheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ),
                               ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              row.descriptor.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
                             ),
                             Text(
                               row.descriptor.metrics,

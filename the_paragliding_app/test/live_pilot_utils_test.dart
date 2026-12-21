@@ -50,6 +50,16 @@ void main() {
     expect(livePilotBearingDegrees(0, 0, 0, -1), closeTo(270, 0.01));
   });
 
+  test('initials use the first and last name and stay simple', () {
+    expect(livePilotInitials('Geoff Wong'), 'GW');
+    expect(livePilotInitials('richard charlton'), 'RC');
+    expect(livePilotInitials('John Paul Smith'), 'JS');
+    expect(livePilotInitials('M. Berger'), 'MB');
+    expect(livePilotInitials('Madonna'), 'M');
+    expect(livePilotInitials('Émile Zola'), 'ÉZ');
+    expect(livePilotInitials('  '), '?');
+  });
+
   test('landed uses a valid speed below the takeoff threshold', () {
     expect(livePilotIsLanded(8.9, 9), isTrue);
     expect(livePilotIsLanded(0, 9), isTrue);

@@ -4,10 +4,9 @@ import 'package:latlong2/latlong.dart';
 import 'package:the_paragliding_app/data/models/live_pilot_position.dart';
 import 'package:the_paragliding_app/data/models/live_pilot_snapshot.dart';
 import 'package:the_paragliding_app/data/models/pilot_source.dart';
-import 'package:the_paragliding_app/presentation/widgets/live_pilot_canopy.dart';
+import 'package:the_paragliding_app/presentation/widgets/live_pilot_initial.dart';
 import 'package:the_paragliding_app/presentation/widgets/live_pilot_marker.dart';
 import 'package:the_paragliding_app/utils/live_pilot_descriptor.dart';
-import 'package:the_paragliding_app/utils/live_pilot_utils.dart';
 
 LivePilotSnapshot _snapshot({
   Duration age = const Duration(seconds: 32),
@@ -46,6 +45,7 @@ Future<void> _pumpMarker(
   WidgetTester tester, {
   required LivePilotSnapshot snapshot,
   required ValueNotifier<LatLng?> mapCenter,
+  bool selected = false,
   VoidCallback? onTap,
 }) async {
   await tester.pumpWidget(
@@ -54,6 +54,7 @@ Future<void> _pumpMarker(
         body: Center(
           child: LivePilotMarker(
             snapshot: snapshot,
+            selected: selected,
             mapCenter: mapCenter,
             onTap: onTap,
           ),
@@ -63,14 +64,14 @@ Future<void> _pumpMarker(
   );
 }
 
-bool _hasCanopyColor(WidgetTester tester, Color color) {
+bool _hasInitialColor(WidgetTester tester, Color color) {
   return tester
-      .widgetList<LivePilotCanopy>(find.byType(LivePilotCanopy))
-      .any((canopy) => canopy.color == color);
+      .widgetList<LivePilotInitial>(find.byType(LivePilotInitial))
+      .any((mark) => mark.color == color);
 }
 
 void main() {
-  testWidgets('marker shows the two-line descriptor and a blue flying canopy',
+  testWidgets('marker shows only the two-letter initial and a blue flying mark',
       (tester) async {
     final mapCenter = ValueNotifier<LatLng?>(const LatLng(47.2, 11.5));
     addTearDown(mapCenter.dispose);
@@ -80,8 +81,9 @@ void main() {
       mapCenter: mapCenter,
     );
 
-    expect(find.text('Test Pilot (0m)'), findsOneWidget);
-    expect(find.text('1,580m, 38 km/h, 32s ago'), findsOneWidget);
+    expect(find.text('TP'), findsOneWidget);
+    expect(find.textContaining('Test Pilot'), findsNothing);
+    expect(find.text('1,580m, 38 km/h, 32s ago'), findsNothing);
     expect(find.text('Flying'), findsNothing);
     expect(find.byIcon(Icons.location_on), findsNothing);
     expect(find.byIcon(Icons.paragliding), findsNothing);
@@ -92,32 +94,39 @@ void main() {
       ),
       findsNothing,
     );
-    expect(_hasCanopyColor(tester, Colors.blue), isTrue);
-    expect(_hasCanopyColor(tester, Colors.green), isFalse);
-    expect(
-      tester.widget<LivePilotCanopy>(find.byType(LivePilotCanopy)).size,
-      livePilotCanopyMapSize,
+    expect(_hasInitialColor(tester, Colors.blue), isTrue);
+    expect(_hasInitialColor(tester, Colors.green), isFalse);
+    final mark = tester.widget<LivePilotInitial>(
+      find.byType(LivePilotInitial),
     );
+    expect(mark.initials, 'TP');
+    expect(mark.size, livePilotInitialMapSize);
   });
 
-  testWidgets('marker distance follows the map centre', (tester) async {
-    final mapCenter = ValueNotifier<LatLng?>(const LatLng(48.2, 11.5));
+  testWidgets('a selected marker gets the accent ring', (tester) async {
+    final mapCenter = ValueNotifier<LatLng?>(const LatLng(47.2, 11.5));
     addTearDown(mapCenter.dispose);
     await _pumpMarker(
       tester,
       snapshot: _snapshot(),
       mapCenter: mapCenter,
+      selected: true,
     );
 
-    final firstDistance = livePilotLabelDistanceLabel(
-      livePilotDistanceKm(48.2, 11.5, 47.2, 11.5),
-    );
-    expect(find.text('Test Pilot ($firstDistance)'), findsOneWidget);
-
-    mapCenter.value = const LatLng(47.2, 11.5);
-    await tester.pump();
-
-    expect(find.text('Test Pilot (0m)'), findsOneWidget);
+    final hasAccentRing = tester
+        .widgetList<Container>(
+          find.descendant(
+            of: find.byType(LivePilotMarker),
+            matching: find.byType(Container),
+          ),
+        )
+        .any((container) {
+      final decoration = container.decoration;
+      if (decoration is! BoxDecoration) return false;
+      final border = decoration.border;
+      return border is Border && border.top.color == LivePilotMarker.accent;
+    });
+    expect(hasAccentRing, isTrue);
   });
 
   testWidgets('marker tap selects the pilot', (tester) async {
@@ -146,11 +155,11 @@ void main() {
       mapCenter: mapCenter,
     );
 
-    expect(find.text('Test Pilot (0m)'), findsOneWidget);
-    expect(find.text('1,580m, 0 km/h, 32s ago'), findsOneWidget);
+    expect(find.text('TP'), findsOneWidget);
     expect(find.text('Landed'), findsNothing);
-    expect(_hasCanopyColor(tester, Colors.green), isTrue);
-    expect(_hasCanopyColor(tester, Colors.blue), isFalse);
+    expect(find.text('1,580m, 0 km/h, 32s ago'), findsNothing);
+    expect(_hasInitialColor(tester, Colors.green), isTrue);
+    expect(_hasInitialColor(tester, Colors.blue), isFalse);
   });
 
   testWidgets('a pilot without a speed uses the neutral canopy', (tester) async {
@@ -162,12 +171,12 @@ void main() {
       mapCenter: mapCenter,
     );
 
-    expect(find.text('Test Pilot (0m)'), findsOneWidget);
-    expect(find.text('1,580m, —, 32s ago'), findsOneWidget);
-    expect(_hasCanopyColor(tester, Colors.blue), isFalse);
-    expect(_hasCanopyColor(tester, Colors.green), isFalse);
+    expect(find.text('TP'), findsOneWidget);
+    expect(find.text('1,580m, —, 32s ago'), findsNothing);
+    expect(_hasInitialColor(tester, Colors.blue), isFalse);
+    expect(_hasInitialColor(tester, Colors.green), isFalse);
     expect(
-      _hasCanopyColor(tester, LivePilotStatus.unknown.color),
+      _hasInitialColor(tester, LivePilotStatus.unknown.color),
       isTrue,
     );
   });

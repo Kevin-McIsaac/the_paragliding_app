@@ -54,6 +54,7 @@ class LivePilotDescriptor {
 
   String get statusLabel => status.label;
   Color get statusColor => status.color;
+  String get initials => livePilotInitials(name);
 }
 
 final NumberFormat _number = NumberFormat('#,##0');

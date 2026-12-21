@@ -10,7 +10,7 @@ import 'package:the_paragliding_app/data/datasources/database_helper.dart';
 import 'package:the_paragliding_app/data/models/live_pilot_position.dart';
 import 'package:the_paragliding_app/data/models/live_pilot_snapshot.dart';
 import 'package:the_paragliding_app/data/models/pilot_source.dart';
-import 'package:the_paragliding_app/presentation/widgets/live_pilot_canopy.dart';
+import 'package:the_paragliding_app/presentation/widgets/live_pilot_initial.dart';
 import 'package:the_paragliding_app/presentation/widgets/live_pilots_panel.dart';
 import 'package:the_paragliding_app/services/database_service.dart';
 import 'package:the_paragliding_app/services/skylines/skylines_api_client.dart';
@@ -239,7 +239,7 @@ void main() {
     expect(filters, isEmpty);
   });
 
-  testWidgets('panel row canopies use the status colors', (tester) async {
+  testWidgets('panel row initials use the status colors', (tester) async {
     final center = ValueNotifier<LatLng?>(const LatLng(47.0, 11.0));
     addTearDown(center.dispose);
     await tester.pumpWidget(_panelApp(
@@ -258,15 +258,19 @@ void main() {
     ));
     await _pumpUntilFound(tester, find.textContaining('Blue Pilot'));
 
-    final canopies = tester.widgetList<LivePilotCanopy>(
-      find.byType(LivePilotCanopy),
+    final marks = tester.widgetList<LivePilotInitial>(
+      find.byType(LivePilotInitial),
     );
-    expect(canopies.any((canopy) => canopy.color == Colors.blue), isTrue);
-    expect(canopies.any((canopy) => canopy.color == Colors.green), isTrue);
+    expect(marks.any((mark) => mark.color == Colors.blue), isTrue);
+    expect(marks.any((mark) => mark.color == Colors.green), isTrue);
     expect(
-      canopies.every((canopy) => canopy.size == livePilotCanopyPanelSize),
+      marks.every((mark) => mark.size == livePilotInitialPanelSize),
       isTrue,
     );
+    expect(marks.any((mark) => mark.initials == 'BP'), isTrue);
+    expect(marks.any((mark) => mark.initials == 'GP'), isTrue);
+    expect(find.text('BP'), findsOneWidget);
+    expect(find.text('GP'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_upward), findsNWidgets(2));
     expect(find.byIcon(Icons.directions), findsNWidgets(2));
   });

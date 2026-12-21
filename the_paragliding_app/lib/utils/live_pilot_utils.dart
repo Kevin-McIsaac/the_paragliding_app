@@ -62,6 +62,28 @@ const Duration livePilotAirborneLookback = Duration(minutes: 2);
 /// How far a pilot must move in that window to stay airborne.
 const double livePilotAirborneDistanceKm = 0.2;
 
+/// Up to two uppercase initials from a display name.
+///
+/// A single-word name gives one initial. A longer name gives the first
+/// letter of the first word and the first letter of the last word.
+String livePilotInitials(String name) {
+  final words = name.trim().split(RegExp(r'\s+'));
+  final initials = <String>[];
+  for (final word in words) {
+    for (final rune in word.runes) {
+      final character = String.fromCharCode(rune);
+      final upper = character.toUpperCase();
+      if (RegExp(r'\d').hasMatch(character) || upper != character.toLowerCase()) {
+        initials.add(upper);
+        break;
+      }
+    }
+  }
+  if (initials.isEmpty) return '?';
+  if (initials.length == 1) return initials.first;
+  return '${initials.first}${initials.last}';
+}
+
 /// True when a valid groundspeed is below the takeoff speed threshold and
 /// the recent track shows no airborne movement.
 bool livePilotIsLanded(

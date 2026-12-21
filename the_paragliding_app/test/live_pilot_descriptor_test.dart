@@ -45,6 +45,7 @@ void main() {
 
     expect(descriptor.title, 'Gavin Hanlon ($distanceLabel)');
     expect(descriptor.name, 'Gavin Hanlon');
+    expect(descriptor.initials, 'GH');
     expect(descriptor.distanceLabel, distanceLabel);
     expect(descriptor.bearingDegrees, closeTo(0, 0.1));
     expect(descriptor.metrics, '331m, 0 km/h, 20min ago');
@@ -98,6 +99,7 @@ void main() {
 
     expect(descriptor.title, 'Offline Pilot (—)');
     expect(descriptor.name, 'Offline Pilot');
+    expect(descriptor.initials, 'OP');
     expect(descriptor.distanceLabel, '—');
     expect(descriptor.bearingDegrees, isNull);
     expect(descriptor.metrics, '—, —, —');
