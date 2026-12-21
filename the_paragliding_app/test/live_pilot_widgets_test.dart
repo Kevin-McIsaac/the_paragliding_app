@@ -7,6 +7,7 @@ import 'package:the_paragliding_app/data/models/pilot_source.dart';
 import 'package:the_paragliding_app/presentation/widgets/live_pilot_initial.dart';
 import 'package:the_paragliding_app/presentation/widgets/live_pilot_marker.dart';
 import 'package:the_paragliding_app/utils/live_pilot_descriptor.dart';
+import 'package:the_paragliding_app/utils/site_marker_utils.dart';
 
 LivePilotSnapshot _snapshot({
   Duration age = const Duration(seconds: 32),
@@ -179,6 +180,10 @@ void main() {
       _hasInitialColor(tester, LivePilotStatus.unknown.color),
       isTrue,
     );
+  });
+
+  test('map live-pilot mark matches the site marker height', () {
+    expect(livePilotInitialMapSize, SiteMarkerUtils.siteMarkerSize);
   });
 
   testWidgets('filtered pilot snapshot marks its filter state', (tester) async {

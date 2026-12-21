@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../utils/site_marker_utils.dart';
+
 /// The map mark size for a live pilot.
-const double livePilotInitialMapSize = 40;
+///
+/// It matches the height of the site marker logo.
+const double livePilotInitialMapSize = SiteMarkerUtils.siteMarkerSize;
 
 /// The panel mark size for a live pilot.
 const double livePilotInitialPanelSize = 28;

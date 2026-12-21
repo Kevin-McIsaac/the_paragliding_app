@@ -2505,7 +2505,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
 
   @override
   Widget build(BuildContext context) {
-    final isNarrow = MediaQuery.sizeOf(context).width < 600;
     final livePilotSnapshots = _buildLivePilotSnapshots(DateTime.now().toUtc());
     final visibleLivePilots = _livePilotsEnabled
         ? livePilotSnapshots
@@ -2695,13 +2694,10 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
                           initialZoom: _currentZoom,
                         ),
 
-                        if (showNoLiveFilterMatch &&
-                            !(_showLivePilotsPanel && isNarrow))
+                        if (showNoLiveFilterMatch && !_showLivePilotsPanel)
                           Positioned(
                             top: 12,
-                            left: _showLivePilotsPanel && !isNarrow
-                                ? _livePilotsPanelWidth + 16
-                                : 16,
+                            left: 16,
                             right: 16,
                             child: Align(
                               alignment: Alignment.topCenter,
@@ -2730,25 +2726,13 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
                             ),
                           ),
 
-                        if (_showLivePilotsPanel && !isNarrow)
-                          Positioned(
-                            left: 0,
-                            top: 0,
-                            bottom: 0,
-                            width: _livePilotsPanelWidth,
-                            child: ClipRRect(
-                              borderRadius: const BorderRadius.horizontal(
-                                right: Radius.circular(16),
-                              ),
-                              child: _buildLivePilotsPanel(),
-                            ),
-                          ),
-                        if (isNarrow)
-                          Positioned(
-                            top: 0,
-                            right: 0,
-                            bottom: 0,
-                            width: _livePilotsPanelWidth,
+                        Positioned(
+                          top: 0,
+                          right: 0,
+                          bottom: 0,
+                          width: _livePilotsPanelWidth,
+                          child: IgnorePointer(
+                            ignoring: !_showLivePilotsPanel,
                             child: AnimatedSwitcher(
                               duration: const Duration(milliseconds: 280),
                               switchInCurve: Curves.easeOutCubic,
@@ -2790,6 +2774,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
                                     ),
                             ),
                           ),
+                        ),
 
                         // Auto-dismissing location notification
                         if (_showLocationNotification)
@@ -2882,7 +2867,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
             ),
 
           // Zoom level indicator overlay (bottom-left) - only show when map is ready
-          if (_mapReady && !(_showLivePilotsPanel && !isNarrow))
+          if (_mapReady)
             Positioned(
               bottom: 20,
               left: 16,

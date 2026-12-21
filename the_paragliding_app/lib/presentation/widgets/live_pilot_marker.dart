@@ -7,8 +7,8 @@ import '../../utils/live_pilot_descriptor.dart';
 import '../../utils/live_pilot_utils.dart';
 import 'live_pilot_initial.dart';
 
-const double livePilotMarkerWidth = 48;
-const double livePilotMarkerHeight = 48;
+const double livePilotMarkerWidth = livePilotInitialMapSize + 8;
+const double livePilotMarkerHeight = livePilotInitialMapSize + 8;
 
 /// The icon-only map mark for one live pilot.
 ///
