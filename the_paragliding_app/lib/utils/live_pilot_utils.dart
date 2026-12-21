@@ -1,5 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:latlong2/latlong.dart';
+
+import '../data/models/live_pilot_position.dart';
+
 const List<double> livePilotRadiusChoicesKm = [25, 50, 100, 200];
 const double defaultLivePilotRadiusKm = 100;
 
@@ -24,9 +28,81 @@ double livePilotDistanceKm(
 
 double _radians(double degrees) => degrees * math.pi / 180.0;
 
-/// True when a valid groundspeed is below the takeoff speed threshold.
-bool livePilotIsLanded(double? groundspeedKmh, double speedThresholdKmh) {
-  return groundspeedKmh != null && groundspeedKmh < speedThresholdKmh;
+/// The reference for displayed live-pilot distances and bearings.
+///
+/// It uses the user location when available, then the map center.
+LatLng? livePilotDistanceReference({
+  required LatLng? userLocation,
+  required LatLng? mapCenter,
+}) {
+  return userLocation ?? mapCenter;
+}
+
+/// Initial bearing in degrees from the first point to the second.
+///
+/// 0 degrees is north, 90 is east, 180 is south, and 270 is west.
+double livePilotBearingDegrees(
+  double latitude1,
+  double longitude1,
+  double latitude2,
+  double longitude2,
+) {
+  final phi1 = _radians(latitude1);
+  final phi2 = _radians(latitude2);
+  final deltaLon = _radians(longitude2 - longitude1);
+  final y = math.sin(deltaLon) * math.cos(phi2);
+  final x = math.cos(phi1) * math.sin(phi2) -
+      math.sin(phi1) * math.cos(phi2) * math.cos(deltaLon);
+  return (math.atan2(y, x) * 180.0 / math.pi + 360.0) % 360.0;
+}
+
+/// How far back the track can show airborne movement.
+const Duration livePilotAirborneLookback = Duration(minutes: 2);
+
+/// How far a pilot must move in that window to stay airborne.
+const double livePilotAirborneDistanceKm = 0.2;
+
+/// True when a valid groundspeed is below the takeoff speed threshold and
+/// the recent track shows no airborne movement.
+bool livePilotIsLanded(
+  double? groundspeedKmh,
+  double speedThresholdKmh, {
+  List<LivePilotTrackPoint> track = const [],
+  Duration? fixAge,
+}) {
+  if (groundspeedKmh == null || groundspeedKmh >= speedThresholdKmh) {
+    return false;
+  }
+  final fresh = fixAge == null || fixAge <= livePilotAirborneLookback;
+  if (fresh && livePilotTrackMovedRecently(track)) return false;
+  return true;
+}
+
+/// True when the recent part of a SkyLines track moved at least
+/// [minDistanceKm] in [lookback].
+bool livePilotTrackMovedRecently(
+  List<LivePilotTrackPoint> track, {
+  Duration lookback = livePilotAirborneLookback,
+  double minDistanceKm = livePilotAirborneDistanceKm,
+}) {
+  if (track.length < 2) return false;
+  final latest = track.reduce(
+    (a, b) => a.seconds >= b.seconds ? a : b,
+  );
+  final earliestSeconds = latest.seconds - lookback.inSeconds;
+  for (final point in track) {
+    if (point.seconds < earliestSeconds || point.seconds > latest.seconds) {
+      continue;
+    }
+    final distance = livePilotDistanceKm(
+      point.latitude,
+      point.longitude,
+      latest.latitude,
+      latest.longitude,
+    );
+    if (distance >= minDistanceKm) return true;
+  }
+  return false;
 }
 
 /// The map explains an empty filtered result only after a successful live poll.

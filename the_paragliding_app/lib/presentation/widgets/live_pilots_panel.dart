@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../data/models/live_pilot_position.dart';
 import '../../data/models/live_pilot_snapshot.dart';
 import '../../data/models/pilot_source.dart';
 import '../../data/models/tracked_pilot.dart';
@@ -23,6 +27,8 @@ class LivePilotsPanel extends StatefulWidget {
     this.client,
     required this.livePilots,
     required this.mapCenter,
+    required this.distanceReference,
+    required this.locationUnknown,
     required this.livePilotsEnabled,
     required this.radiusKm,
     required this.speedThresholdKmh,
@@ -31,12 +37,19 @@ class LivePilotsPanel extends StatefulWidget {
     required this.onRadiusChanged,
     required this.onPilotSelected,
     required this.onFiltersChanged,
-    this.isSheet = false,
   });
 
   final SkyLinesApiClient? client;
   final List<LivePilotSnapshot> livePilots;
+
+  /// Center for the Within radius filter and the visible pilot set.
   final ValueListenable<LatLng?> mapCenter;
+
+  /// Reference for displayed distances and bearings.
+  final ValueListenable<LatLng?> distanceReference;
+
+  /// True when the user location is unknown, so the map center is used.
+  final bool locationUnknown;
   final bool livePilotsEnabled;
   final double radiusKm;
   final double speedThresholdKmh;
@@ -45,7 +58,6 @@ class LivePilotsPanel extends StatefulWidget {
   final ValueChanged<double> onRadiusChanged;
   final ValueChanged<int> onPilotSelected;
   final VoidCallback onFiltersChanged;
-  final bool isSheet;
 
   @override
   State<LivePilotsPanel> createState() => _LivePilotsPanelState();
@@ -191,10 +203,11 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
       final userId = snapshot.skyLinesUserId ?? snapshot.pilotId;
       liveById.putIfAbsent(userId, () => snapshot);
     }
-    final users = _nearbyRows(center, liveById)
-        .map((row) => row.user)
-        .whereType<SkyLinesUser>()
-        .toList();
+    final users = _nearbyRows(
+      widget.distanceReference.value ?? center,
+      center,
+      liveById,
+    ).map((row) => row.user).whereType<SkyLinesUser>().toList();
     if (users.isEmpty) return;
 
     setState(() => _clearing = true);
@@ -318,6 +331,19 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
 
   String _radiusLabel() => '${widget.radiusKm.round()} km';
 
+  double? _radiusDistanceKm(
+    LatLng? radiusCenter,
+    LivePilotPosition? position,
+  ) {
+    if (radiusCenter == null || position == null) return null;
+    return livePilotDistanceKm(
+      radiusCenter.latitude,
+      radiusCenter.longitude,
+      position.latitude,
+      position.longitude,
+    );
+  }
+
   LivePilotDescriptor _descriptorForFilter(
     TrackedPilot pilot,
     LivePilotSnapshot? live,
@@ -352,7 +378,8 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
   }
 
   List<_PanelRow> _selectedRows(
-    LatLng? center,
+    LatLng? distanceReference,
+    LatLng? radiusCenter,
     DateTime now,
     Map<int, LivePilotSnapshot> liveById,
   ) {
@@ -360,17 +387,24 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
     for (final pilot in _filters) {
       final userId = pilot.skyLinesUserId;
       final live = userId == null ? null : liveById[userId];
-      final descriptor = _descriptorForFilter(pilot, live, center, now);
-      final distance = descriptor.distanceKm;
+      final descriptor = _descriptorForFilter(
+        pilot,
+        live,
+        distanceReference,
+        now,
+      );
+      final position = live != null ? live.position : pilot.lastPosition;
+      final radiusDistance = _radiusDistanceKm(radiusCenter, live?.position);
       rows.add(_PanelRow(
         descriptor: descriptor,
+        position: position,
         filter: pilot,
         skylineId: userId,
         canSelect: userId != null &&
             live != null &&
             live.position != null &&
-            distance != null &&
-            distance <= widget.radiusKm,
+            radiusDistance != null &&
+            radiusDistance <= widget.radiusKm,
       ));
     }
     rows.sort(_compareRows);
@@ -378,7 +412,8 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
   }
 
   List<_PanelRow> _nearbyRows(
-    LatLng? center,
+    LatLng? distanceReference,
+    LatLng? radiusCenter,
     Map<int, LivePilotSnapshot> liveById,
   ) {
     final selectedIds = _filters
@@ -393,12 +428,13 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
       if (position == null) continue;
       final descriptor = livePilotDescriptorForSnapshot(
         snapshot: snapshot,
-        mapCenter: center,
+        mapCenter: distanceReference,
       );
-      final distance = descriptor.distanceKm;
-      if (distance == null || distance > widget.radiusKm) continue;
+      final radiusDistance = _radiusDistanceKm(radiusCenter, position);
+      if (radiusDistance == null || radiusDistance > widget.radiusKm) continue;
       rows.add(_PanelRow(
         descriptor: descriptor,
+        position: position,
         user: SkyLinesUser(id: userId, name: snapshot.displayName),
         skylineId: userId,
         canSelect: true,
@@ -425,26 +461,19 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surface,
-      elevation: 8,
-      child: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            if (widget.isSheet)
-              Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 2),
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ),
-            Padding(
+    final panelColor = theme.colorScheme.surface.withValues(alpha: 0.64);
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Material(
+          color: panelColor,
+          elevation: 8,
+          surfaceTintColor: Colors.transparent,
+          child: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 4, 2),
               child: Row(
                 children: [
@@ -522,9 +551,51 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
                 onChanged: _onQueryChanged,
               ),
             ),
-            Expanded(child: _buildBody(theme)),
-          ],
+                Expanded(child: _buildBody(theme)),
+                if (widget.locationUnknown)
+                  _buildLocationFallbackWarning(theme),
+              ],
+            ),
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildLocationFallbackWarning(ThemeData theme) {
+    return Container(
+      key: const ValueKey('live_pilot_location_warning'),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.tertiaryContainer,
+        border: Border(
+          top: BorderSide(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
+          ),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.warning_amber_rounded,
+            size: 16,
+            color: theme.colorScheme.onTertiaryContainer,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Your location is unknown. '
+              'Distances and bearings use the map center.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onTertiaryContainer,
+                fontSize: 10.5,
+                height: 1.25,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -550,13 +621,25 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
         message: 'Turn on Live pilots to see live pilots again.',
       );
     }
-    return ValueListenableBuilder<LatLng?>(
-      valueListenable: widget.mapCenter,
-      builder: (context, center, _) => _buildList(theme, center),
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        widget.mapCenter,
+        widget.distanceReference,
+      ]),
+      builder: (context, _) {
+        final center = widget.mapCenter.value;
+        final distanceReference =
+            widget.distanceReference.value ?? center;
+        return _buildList(theme, center, distanceReference);
+      },
     );
   }
 
-  Widget _buildList(ThemeData theme, LatLng? center) {
+  Widget _buildList(
+    ThemeData theme,
+    LatLng? center,
+    LatLng? distanceReference,
+  ) {
     final now = DateTime.now().toUtc();
     final liveById = <int, LivePilotSnapshot>{};
     for (final snapshot in widget.livePilots) {
@@ -564,8 +647,13 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
       liveById.putIfAbsent(userId, () => snapshot);
     }
 
-    final selectedRows = _selectedRows(center, now, liveById);
-    final nearbyRows = _nearbyRows(center, liveById);
+    final selectedRows = _selectedRows(
+      distanceReference,
+      center,
+      now,
+      liveById,
+    );
+    final nearbyRows = _nearbyRows(distanceReference, center, liveById);
     final children = <Widget>[];
 
     if (_filters.isNotEmpty) {
@@ -622,6 +710,7 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
   }
 
   Widget _buildRow(_PanelRow row) {
+    final theme = Theme.of(context);
     final filter = row.filter;
     final user = row.user;
     final busyKey = filter != null ? _filterKey(filter) : _skyKey(user!.id);
@@ -638,62 +727,145 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
       }
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 44,
-          child: Checkbox(
-            value: filter != null,
-            onChanged: busy ? null : (_) => onToggle(),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-        ),
-        Expanded(
-          child: InkWell(
-            onTap: onSelect,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 7, right: 8, bottom: 7),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 1, right: 8),
-                    child: LivePilotCanopy(
-                      color: row.descriptor.statusColor,
-                      size: livePilotCanopyPanelSize,
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          row.descriptor.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          row.descriptor.metrics,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+    final bearing = row.descriptor.bearingDegrees;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 44,
+              child: Checkbox(
+                value: filter != null,
+                onChanged: busy ? null : (_) => onToggle(),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
-          ),
+            Expanded(
+              child: InkWell(
+                onTap: onSelect,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 7, bottom: 7),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 48,
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: LivePilotCanopy(
+                                color: row.descriptor.statusColor,
+                                size: livePilotCanopyPanelSize,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    row.descriptor.distanceLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                if (bearing != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 1),
+                                    child: Transform.rotate(
+                                      angle: bearing * math.pi / 180,
+                                      child: Icon(
+                                        Icons.arrow_upward,
+                                        size: 9,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              row.descriptor.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              row.descriptor.metrics,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 10.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (row.position != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 4, top: 7),
+                child: IconButton(
+                  tooltip: 'Navigate to ${row.descriptor.name}',
+                  onPressed: () => _navigateToPilot(row),
+                  icon: const Icon(Icons.directions, size: 18),
+                  color: Colors.blue,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
+                  style: IconButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(32, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ),
+          ],
         ),
-      ],
+      ),
     );
+  }
+
+  Future<void> _navigateToPilot(_PanelRow row) async {
+    final position = row.position;
+    if (position == null) return;
+    final uri = Uri.parse(
+      'https://maps.google.com/?daddr=${position.latitude},${position.longitude}',
+    );
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      LoggingService.action('LivePilots', 'launch_navigation', {
+        'latitude': position.latitude,
+        'longitude': position.longitude,
+      });
+    } catch (error, stackTrace) {
+      LoggingService.error('Failed to open navigation', error, stackTrace);
+      _showMessage('Could not open navigation.');
+    }
   }
 
   Widget _buildSearchBody(ThemeData theme) {
@@ -769,6 +941,7 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
 class _PanelRow {
   const _PanelRow({
     required this.descriptor,
+    this.position,
     this.filter,
     this.user,
     this.skylineId,
@@ -776,6 +949,7 @@ class _PanelRow {
   });
 
   final LivePilotDescriptor descriptor;
+  final LivePilotPosition? position;
   final TrackedPilot? filter;
   final SkyLinesUser? user;
   final int? skylineId;

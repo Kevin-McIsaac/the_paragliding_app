@@ -103,6 +103,8 @@ Widget _panelApp({
   SkyLinesApiClient? client,
   List<LivePilotSnapshot> livePilots = const [],
   required ValueListenable<LatLng?> mapCenter,
+  ValueListenable<LatLng?>? distanceReference,
+  bool locationUnknown = false,
   bool enabled = true,
   double radiusKm = 100,
   double speedThresholdKmh = 9,
@@ -121,6 +123,8 @@ Widget _panelApp({
           client: client,
           livePilots: livePilots,
           mapCenter: mapCenter,
+          distanceReference: distanceReference ?? mapCenter,
+          locationUnknown: locationUnknown,
           livePilotsEnabled: enabled,
           radiusKm: radiusKm,
           speedThresholdKmh: speedThresholdKmh,
@@ -181,13 +185,13 @@ void main() {
         ),
       ],
     ));
-    await _pumpUntilFound(tester, find.textContaining('Alpha ('));
+    await _pumpUntilFound(tester, find.textContaining('Alpha'));
 
-    expect(find.textContaining('Beta ('), findsOneWidget);
-    expect(find.textContaining('Gamma ('), findsNothing);
+    expect(find.textContaining('Beta'), findsOneWidget);
+    expect(find.textContaining('Gamma'), findsNothing);
     expect(
-      tester.getTopLeft(find.textContaining('Alpha (')).dy,
-      lessThan(tester.getTopLeft(find.textContaining('Beta (')).dy),
+      tester.getTopLeft(find.textContaining('Alpha')).dy,
+      lessThan(tester.getTopLeft(find.textContaining('Beta')).dy),
     );
     expect(find.text('1,580m, 38 km/h, 0s ago'), findsOneWidget);
     expect(find.textContaining('ago'), findsWidgets);
@@ -212,7 +216,7 @@ void main() {
         _snapshot(id: 3, name: 'Alpha', latitude: 47.01, longitude: 11.0),
       ],
     ));
-    await _pumpUntilFound(tester, find.textContaining('Alpha ('));
+    await _pumpUntilFound(tester, find.textContaining('Alpha'));
     expect(find.text('Select all'), findsOneWidget);
 
     await tester.tap(find.text('Select all'));
@@ -252,7 +256,7 @@ void main() {
         ),
       ],
     ));
-    await _pumpUntilFound(tester, find.textContaining('Blue Pilot ('));
+    await _pumpUntilFound(tester, find.textContaining('Blue Pilot'));
 
     final canopies = tester.widgetList<LivePilotCanopy>(
       find.byType(LivePilotCanopy),
@@ -263,6 +267,8 @@ void main() {
       canopies.every((canopy) => canopy.size == livePilotCanopyPanelSize),
       isTrue,
     );
+    expect(find.byIcon(Icons.arrow_upward), findsNWidgets(2));
+    expect(find.byIcon(Icons.directions), findsNWidgets(2));
   });
 
   testWidgets('shows selected pilots above other live pilots', (tester) async {
@@ -311,9 +317,9 @@ void main() {
     await _pumpUntilFound(tester, find.text('Selected pilots (2)'));
 
     expect(find.text('Other live pilots'), findsOneWidget);
-    expect(find.textContaining('Alpha ('), findsOneWidget);
-    expect(find.textContaining('Offline ('), findsOneWidget);
-    expect(find.textContaining('Beta ('), findsOneWidget);
+    expect(find.textContaining('Alpha'), findsOneWidget);
+    expect(find.textContaining('Offline'), findsOneWidget);
+    expect(find.textContaining('Beta'), findsOneWidget);
     expect(find.textContaining('900m, 10 km/h'), findsOneWidget);
     expect(find.textContaining('Last known:'), findsNothing);
     expect(find.textContaining('ago'), findsWidgets);
@@ -323,8 +329,8 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Other live pilots')).dy),
     );
     expect(
-      tester.getTopLeft(find.textContaining('Alpha (')).dy,
-      lessThan(tester.getTopLeft(find.textContaining('Beta (')).dy),
+      tester.getTopLeft(find.textContaining('Alpha')).dy,
+      lessThan(tester.getTopLeft(find.textContaining('Beta')).dy),
     );
 
     final boxes = tester
@@ -347,14 +353,14 @@ void main() {
       ],
       onPilotSelected: selected.add,
     ));
-    await _pumpUntilFound(tester, find.textContaining('Beta ('));
+    await _pumpUntilFound(tester, find.textContaining('Beta'));
 
-    await tester.tap(find.textContaining('Beta ('));
+    await tester.tap(find.textContaining('Beta'));
     await _pumpUntilFound(tester, find.text('Selected pilots (1)'));
     await tester.pump();
 
     expect(selected, [8]);
-    expect(find.textContaining('Beta ('), findsOneWidget);
+    expect(find.textContaining('Beta'), findsOneWidget);
     final filters = await tester.runAsync(
       () => DatabaseService.instance.getTrackedPilots(),
     );
@@ -373,7 +379,7 @@ void main() {
         _snapshot(id: 2, name: 'Beta', latitude: 47.05, longitude: 11.0),
       ],
     ));
-    await _pumpUntilFound(tester, find.textContaining('Alpha ('));
+    await _pumpUntilFound(tester, find.textContaining('Alpha'));
 
     await tester.tap(find.byType(Checkbox).at(1));
     await _pumpUntilFound(tester, find.text('Selected pilots (1)'));
@@ -421,7 +427,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), '');
     await _pumpUntilFound(tester, find.text('Selected pilots (1)'));
-    expect(find.textContaining('Test Pilot ('), findsOneWidget);
+    expect(find.textContaining('Test Pilot'), findsOneWidget);
     expect(find.text('Deselect all'), findsOneWidget);
 
     await tester.tap(find.text('Deselect all'));
@@ -449,7 +455,7 @@ void main() {
       mapCenter: center,
     ));
     await _pumpUntilFound(tester, find.text('Selected pilots (1)'));
-    expect(find.textContaining('Alice ('), findsOneWidget);
+    expect(find.textContaining('Alice'), findsOneWidget);
 
     await tester.tap(find.byType(Checkbox).at(1));
     await _pumpUntilGone(tester, find.text('Selected pilots (1)'));
@@ -483,12 +489,71 @@ void main() {
         _snapshot(id: 2, name: 'Beta', latitude: 47.05, longitude: 11.0),
       ],
     ));
-    await _pumpUntilFound(tester, find.textContaining('Beta ('));
+    await _pumpUntilFound(tester, find.textContaining('Beta'));
 
     center.value = const LatLng(47.05, 11.0);
     await tester.pump();
 
-    expect(find.text('Beta (0m)'), findsOneWidget);
+    expect(find.text('0m'), findsOneWidget);
+    expect(find.text('Beta'), findsOneWidget);
+    expect(find.textContaining('Beta (0m'), findsNothing);
+  });
+
+  testWidgets('warns when the user location is unknown and falls back to map distances', (tester) async {
+    final center = ValueNotifier<LatLng?>(const LatLng(47.0, 11.0));
+    addTearDown(center.dispose);
+    await tester.pumpWidget(_panelApp(
+      client: _searchClient(const []),
+      mapCenter: center,
+      locationUnknown: true,
+      livePilots: [
+        _snapshot(id: 1, name: 'Alpha', latitude: 47.01, longitude: 11.0),
+      ],
+    ));
+    await _pumpUntilFound(tester, find.textContaining('Alpha'));
+
+    expect(find.textContaining('Your location is unknown'), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_pilot_location_warning')), findsOneWidget);
+    expect(find.text('1.1km'), findsOneWidget);
+  });
+
+  testWidgets('uses the user location for distance while the radius stays at the map center', (tester) async {
+    final center = ValueNotifier<LatLng?>(const LatLng(47.0, 11.0));
+    final user = ValueNotifier<LatLng?>(const LatLng(47.05, 11.0));
+    addTearDown(center.dispose);
+    addTearDown(user.dispose);
+    await tester.pumpWidget(_panelApp(
+      client: _searchClient(const []),
+      mapCenter: center,
+      distanceReference: user,
+      livePilots: [
+        _snapshot(id: 1, name: 'Alpha', latitude: 47.05, longitude: 11.0),
+      ],
+    ));
+    await _pumpUntilFound(tester, find.textContaining('Alpha'));
+
+    expect(find.textContaining('Your location is unknown'), findsNothing);
+    expect(find.text('0m'), findsOneWidget);
+    expect(find.text('5.6km'), findsNothing);
+  });
+
+  testWidgets('keeps the radius around the map center when the user location is elsewhere', (tester) async {
+    final center = ValueNotifier<LatLng?>(const LatLng(47.0, 11.0));
+    final user = ValueNotifier<LatLng?>(const LatLng(47.3, 11.0));
+    addTearDown(center.dispose);
+    addTearDown(user.dispose);
+    await tester.pumpWidget(_panelApp(
+      client: _searchClient(const []),
+      mapCenter: center,
+      distanceReference: user,
+      radiusKm: 25,
+      livePilots: [
+        _snapshot(id: 1, name: 'Alpha', latitude: 47.3, longitude: 11.0),
+      ],
+    ));
+    await _pumpUntilFound(tester, find.text('No live pilots within 25 km'));
+
+    expect(find.textContaining('Alpha'), findsNothing);
   });
 
   testWidgets('the live switch and search radius report changes', (tester) async {

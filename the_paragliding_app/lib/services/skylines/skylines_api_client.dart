@@ -178,6 +178,9 @@ class SkyLinesApiClient {
       final location = _parseLocation(item['location']);
       if (userId is! int || reportedAt == null || location == null) continue;
 
+      // SkyLines reports ground speed in metres per second.
+      final groundSpeedMps = _asDouble(item['ground_speed']);
+
       result[userId] = SkyLinesLatestFix(
         userId: userId,
         pilotName: name is String ? name : '',
@@ -185,7 +188,8 @@ class SkyLinesApiClient {
         latitude: location.latitude,
         longitude: location.longitude,
         altitudeMeters: _asDouble(item['altitude']),
-        groundspeedKmh: _asDouble(item['ground_speed']),
+        groundspeedKmh:
+            groundSpeedMps == null ? null : groundSpeedMps * 3.6,
         headingDegrees: _asDouble(item['track']),
       );
     }

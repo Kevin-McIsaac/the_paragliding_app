@@ -44,6 +44,9 @@ void main() {
     final distanceLabel = livePilotLabelDistanceLabel(distance);
 
     expect(descriptor.title, 'Gavin Hanlon ($distanceLabel)');
+    expect(descriptor.name, 'Gavin Hanlon');
+    expect(descriptor.distanceLabel, distanceLabel);
+    expect(descriptor.bearingDegrees, closeTo(0, 0.1));
     expect(descriptor.metrics, '331m, 0 km/h, 20min ago');
     expect(descriptor.statusLabel, 'Landed');
     expect(descriptor.statusColor, Colors.green);
@@ -94,6 +97,9 @@ void main() {
     );
 
     expect(descriptor.title, 'Offline Pilot (—)');
+    expect(descriptor.name, 'Offline Pilot');
+    expect(descriptor.distanceLabel, '—');
+    expect(descriptor.bearingDegrees, isNull);
     expect(descriptor.metrics, '—, —, —');
     expect(descriptor.statusLabel, 'No speed');
     expect(

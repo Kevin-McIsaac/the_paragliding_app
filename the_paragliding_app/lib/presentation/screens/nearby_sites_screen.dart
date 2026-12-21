@@ -154,7 +154,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   static const String _weatherStationsEnabledKey = 'nearby_sites_weather_stations_enabled';
   static const String _livePilotsEnabledKey = 'nearby_sites_live_pilots_enabled';
   static const String _livePilotRadiusKey = 'nearby_sites_live_pilot_radius_km';
-  static const double _livePilotsPanelWidth = 250;
+  static const double _livePilotsPanelWidth = 276;
 
   // Bounds-based loading state using MapBoundsManager
   LatLngBounds? _currentBounds;
@@ -229,6 +229,8 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   double _detectionSpeedThresholdKmh =
       PreferencesHelper.defaultDetectionSpeedThreshold;
   final ValueNotifier<LatLng?> _livePilotMapCenter = ValueNotifier(null);
+  final ValueNotifier<LatLng?> _livePilotDistanceReference =
+      ValueNotifier(null);
   bool _liveDataLoaded = false;
   SkyLinesApiClient? _skyLinesClient;
   LivePilotPoller? _livePilotPoller;
@@ -366,6 +368,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     _livePilotPoller?.stop();
     _skyLinesClient?.close();
     _livePilotMapCenter.dispose();
+    _livePilotDistanceReference.dispose();
     _mapController.dispose(); // Dispose map controller
     super.dispose();
   }
@@ -673,8 +676,10 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       final position = _positionForFilterPilot(pilot, now);
       if (position == null) continue;
       final profile = _liveProfiles[skylineId];
+      final track = _liveTracks[skylineId] ?? const <LivePilotTrackPoint>[];
       final lastValidSpeedKmh =
           _lastValidSpeeds[skylineId] ?? position.groundspeedKmh;
+      final fixAge = now.difference(position.reportedAt);
       snapshots.add(LivePilotSnapshot(
         pilotId: skylineId,
         displayName: pilot.displayName,
@@ -682,10 +687,12 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
         isLanded: livePilotIsLanded(
           lastValidSpeedKmh,
           _detectionSpeedThresholdKmh,
+          track: track,
+          fixAge: fixAge.isNegative ? Duration.zero : fixAge,
         ),
         skyLinesUserId: skylineId,
         position: position,
-        track: _liveTracks[skylineId] ?? const <LivePilotTrackPoint>[],
+        track: track,
         now: now,
         trackingDelayMinutes:
             profile?.trackingDelayMinutes ?? position.trackingDelayMinutes,
@@ -714,8 +721,10 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
         savedAt: now,
         trackingDelayMinutes: delay,
       );
+      final track = _liveTracks[skylineId] ?? const <LivePilotTrackPoint>[];
       final lastValidSpeedKmh =
           _lastValidSpeeds[skylineId] ?? fix.groundspeedKmh;
+      final fixAge = now.difference(fix.reportedAt);
       snapshots.add(LivePilotSnapshot(
         pilotId: skylineId,
         displayName:
@@ -724,10 +733,12 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
         isLanded: livePilotIsLanded(
           lastValidSpeedKmh,
           _detectionSpeedThresholdKmh,
+          track: track,
+          fixAge: fixAge.isNegative ? Duration.zero : fixAge,
         ),
         skyLinesUserId: skylineId,
         position: position,
-        track: _liveTracks[skylineId] ?? const <LivePilotTrackPoint>[],
+        track: track,
         now: now,
         trackingDelayMinutes: delay,
         lastValidSpeedKmh: lastValidSpeedKmh,
@@ -876,16 +887,17 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     setState(() => _selectedLivePilotId = pilotId);
   }
 
-  Widget _buildLivePilotsPanel({required bool isSheet}) {
+  Widget _buildLivePilotsPanel() {
     final now = DateTime.now().toUtc();
     return LivePilotsPanel(
       key: const ValueKey('live_pilots_panel'),
       livePilots: _buildAllLivePilotSnapshots(now),
       mapCenter: _livePilotMapCenter,
+      distanceReference: _livePilotDistanceReference,
+      locationUnknown: _userPosition == null,
       livePilotsEnabled: _livePilotsEnabled,
       radiusKm: _livePilotRadiusKm,
       speedThresholdKmh: _detectionSpeedThresholdKmh,
-      isSheet: isSheet,
       onClose: _closeLivePilotsPanel,
       onLivePilotsEnabledChanged: (value) {
         _setLivePilotsEnabledFromPanel(value);
@@ -1790,6 +1802,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       // Set initial map center based on user's flight sites
       _mapCenterPosition = await _getInitialMapCenter();
       _livePilotMapCenter.value = _mapCenterPosition;
+      _updateLivePilotDistanceReference();
 
       // Sites will be loaded dynamically via bounds-based loading
       // Initialize empty structure
@@ -1820,6 +1833,19 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     }
   }
 
+  void _updateLivePilotDistanceReference() {
+    final user = _userPosition;
+    final reference = livePilotDistanceReference(
+      userLocation: user == null
+          ? null
+          : LatLng(user.latitude, user.longitude),
+      mapCenter: _mapCenterPosition,
+    );
+    if (_livePilotDistanceReference.value != reference) {
+      _livePilotDistanceReference.value = reference;
+    }
+  }
+
   Future<Position?> _updateUserLocation() async {
     if (!mounted) return null;
 
@@ -1834,6 +1860,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
           _userPosition = position;
           _activeLoadingOperations.remove(LoadingOperation.location);
         });
+        _updateLivePilotDistanceReference();
 
         // Hide location notification if location was successfully obtained
         if (position != null) {
@@ -1956,6 +1983,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       // Explicitly center map on user location (only when user requests it)
       _mapCenterPosition = userLocation;
       _livePilotMapCenter.value = userLocation;
+      _updateLivePilotDistanceReference();
       _mapController.move(userLocation, MapConstants.minForecastZoom);
 
       final bounds = LatLngBounds(
@@ -2009,6 +2037,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       _mapCenterPosition = newCenter;
     });
     _livePilotMapCenter.value = newCenter;
+    _updateLivePilotDistanceReference();
 
     // Use the MapController to move the map
     _mapController.move(newCenter, 14.0);
@@ -2036,6 +2065,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     // Always update center position for map refresh (captures pans AND zooms)
     _mapCenterPosition = newCenter;
     _livePilotMapCenter.value = newCenter;
+    _updateLivePilotDistanceReference();
     if (_livePilotsEnabled) {
       _refreshVisibleLivePilotIds();
     }
@@ -2654,7 +2684,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
                           weatherStationsEnabled: _weatherStationsEnabled,
                           livePilotsEnabled: _livePilotsEnabled,
                           livePilots: visibleLivePilots,
-                          livePilotMapCenter: _livePilotMapCenter,
+                          livePilotMapCenter: _livePilotDistanceReference,
                           selectedLivePilotId: _selectedLivePilotId,
                           onLivePilotSelected: _onLivePilotSelected,
                           onMapBlankTap: _onMapBlankTap,
@@ -2665,7 +2695,8 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
                           initialZoom: _currentZoom,
                         ),
 
-                        if (showNoLiveFilterMatch)
+                        if (showNoLiveFilterMatch &&
+                            !(_showLivePilotsPanel && isNarrow))
                           Positioned(
                             top: 12,
                             left: _showLivePilotsPanel && !isNarrow
@@ -2709,22 +2740,54 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
                               borderRadius: const BorderRadius.horizontal(
                                 right: Radius.circular(16),
                               ),
-                              child: _buildLivePilotsPanel(isSheet: false),
+                              child: _buildLivePilotsPanel(),
                             ),
                           ),
-                        if (_showLivePilotsPanel && isNarrow)
-                          Positioned.fill(
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: FractionallySizedBox(
-                                heightFactor: 0.62,
-                                child: ClipRRect(
-                                  borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(16),
+                        if (isNarrow)
+                          Positioned(
+                            top: 0,
+                            right: 0,
+                            bottom: 0,
+                            width: _livePilotsPanelWidth,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 280),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, animation) =>
+                                  SlideTransition(
+                                    position: Tween<Offset>(
+                                      begin: const Offset(1, 0),
+                                      end: Offset.zero,
+                                    ).animate(animation),
+                                    child: child,
                                   ),
-                                  child: _buildLivePilotsPanel(isSheet: true),
-                                ),
-                              ),
+                              layoutBuilder: (
+                                currentChild,
+                                previousChildren,
+                              ) =>
+                                  Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      ...previousChildren,
+                                      ?currentChild,
+                                    ],
+                                  ),
+                              child: _showLivePilotsPanel
+                                  ? ClipRRect(
+                                      key: const ValueKey(
+                                        'live_pilots_side_sheet',
+                                      ),
+                                      borderRadius:
+                                          const BorderRadius.horizontal(
+                                            left: Radius.circular(16),
+                                          ),
+                                      child: _buildLivePilotsPanel(),
+                                    )
+                                  : const SizedBox.shrink(
+                                      key: ValueKey(
+                                        'live_pilots_side_sheet_hidden',
+                                      ),
+                                    ),
                             ),
                           ),
 
@@ -2819,7 +2882,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
             ),
 
           // Zoom level indicator overlay (bottom-left) - only show when map is ready
-          if (_mapReady)
+          if (_mapReady && !(_showLivePilotsPanel && !isNarrow))
             Positioned(
               bottom: 20,
               left: 16,

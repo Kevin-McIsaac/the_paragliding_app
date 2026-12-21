@@ -39,12 +39,18 @@ class LivePilotDescriptor {
     required this.metrics,
     required this.status,
     this.distanceKm,
+    this.name = '',
+    this.distanceLabel = '',
+    this.bearingDegrees,
   });
 
   final String title;
   final String metrics;
   final LivePilotStatus status;
   final double? distanceKm;
+  final String name;
+  final String distanceLabel;
+  final double? bearingDegrees;
 
   String get statusLabel => status.label;
   Color get statusColor => status.color;
@@ -84,6 +90,14 @@ LivePilotDescriptor buildLivePilotDescriptor({
           position.longitude,
         );
   final distanceLabel = livePilotLabelDistanceLabel(distanceKm);
+  final bearingDegrees = mapCenter == null || position == null
+      ? null
+      : livePilotBearingDegrees(
+          mapCenter.latitude,
+          mapCenter.longitude,
+          position.latitude,
+          position.longitude,
+        );
   final altitude = position?.altitudeMeters == null
       ? '—'
       : '${_number.format(position!.altitudeMeters!.round())}m';
@@ -99,6 +113,9 @@ LivePilotDescriptor buildLivePilotDescriptor({
       isLanded: isLanded,
     ),
     distanceKm: distanceKm,
+    name: name,
+    distanceLabel: distanceLabel,
+    bearingDegrees: bearingDegrees,
   );
 }
 

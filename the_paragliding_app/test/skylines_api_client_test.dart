@@ -171,7 +171,7 @@ void main() {
     expect(fix.latitude, 47.2);
     expect(fix.longitude, 11.5);
     expect(fix.altitudeMeters, 1580);
-    expect(fix.groundspeedKmh, 38.5);
+    expect(fix.groundspeedKmh, closeTo(38.5 * 3.6, 0.001));
     expect(fix.headingDegrees, 245);
     expect(fix.reportedAt, DateTime.utc(2026, 1, 1, 10));
     expect(update.profiles[7]!.trackingDelayMinutes, 30);
