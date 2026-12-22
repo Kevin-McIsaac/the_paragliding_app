@@ -1,9 +1,8 @@
-• Live Pilots now shows SkyLines pilots on the Sites map.
-  Search for pilots, set a search radius, and track the pilots
-  you want to follow.
+• Weather station pop-ups now use one View More... button.
+  The data source is plain text below the button.
 
-• Tap a pilot in the panel to track it, and use the icons to
-  navigate or toggle its recent path on the map.
+• View More... now opens a station page for Aviation Weather Center
+  and NWS stations.
 
-• Bureau of Meteorology station pop-ups now open the correct
-  station observation page.
+• Bureau of Meteorology stations now open the accessible observations
+  page for the station.
