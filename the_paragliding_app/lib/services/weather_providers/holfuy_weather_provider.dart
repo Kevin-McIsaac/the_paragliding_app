@@ -46,7 +46,7 @@ class HolfuyWeatherProvider
 
   static const String widgetUrl = 'https://widget.holfuy.com/';
 
-  /// Holfuy's monitor page, which the dialog's "View page" action opens. The
+  /// Holfuy's monitor page, which the dialog's "View More..." action opens. The
   /// reading itself is parsed from the widget endpoint instead: the monitor page
   /// fills its values in with JavaScript, which the plain HTTP fetch does not
   /// run.
@@ -180,7 +180,7 @@ class HolfuyWeatherProvider
   Future<StationReading> requestReading(String stationId) =>
       _reader.requestReading(stationId);
 
-  /// The Holfuy monitor page for [stationId], for the dialog's "View page".
+  /// The Holfuy monitor page for [stationId], for the dialog's "View More...".
   @override
   String stationPageUrl(String stationId) => _reader.pageUrl(stationId);
 

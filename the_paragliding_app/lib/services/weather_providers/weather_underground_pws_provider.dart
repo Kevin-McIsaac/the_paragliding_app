@@ -30,7 +30,7 @@ import 'weather_station_provider.dart';
 ///   paced and cached.
 ///
 /// The station's own public dashboard page is both the parse source and the
-/// page "View page" opens.
+/// page "View More..." opens.
 class WeatherUndergroundPwsProvider
     implements WeatherStationProvider, OnDemandStationReader {
   static final WeatherUndergroundPwsProvider instance =
@@ -166,7 +166,7 @@ class WeatherUndergroundPwsProvider
   Future<StationReading> requestReading(String stationId) =>
       _pageReader.requestReading(stationId);
 
-  /// The public dashboard page for [stationId], for "View page".
+  /// The public dashboard page for [stationId], for "View More...".
   @override
   String stationPageUrl(String stationId) => _pageReader.pageUrl(stationId);
 

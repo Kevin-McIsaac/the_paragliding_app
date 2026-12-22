@@ -18,6 +18,10 @@ class AviationWeatherCenterProvider implements WeatherStationProvider {
   /// Conversion factor: knots to km/h
   static const double knotsToKmh = 1.852;
 
+  /// Decoded METAR report for a station on aviationweather.gov.
+  static String decodedMetarUrl(String stationId) =>
+      'https://aviationweather.gov/data/metar/?decoded=1&ids=$stationId';
+
   /// Cache for station lists: "bbox_key" -> {stations, timestamp}
   final Map<String, _StationCacheEntry> _stationCache = {};
 
@@ -341,6 +345,7 @@ class AviationWeatherCenterProvider implements WeatherStationProvider {
         elevation: json['elev'] != null ? (json['elev'] as num).toDouble() : null,
         windData: windData,
         observationType: 'Airport (METAR)',
+        dataUrl: decodedMetarUrl(icaoId),
       );
     } catch (e) {
       LoggingService.error('Error parsing AWC_METAR station', e);

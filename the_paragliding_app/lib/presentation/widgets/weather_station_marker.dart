@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import '../../data/models/weather_station.dart';
-import '../../data/models/weather_station_source.dart';
 import '../../data/models/wind_data.dart';
 import '../../services/weather_providers/weather_station_provider.dart';
 import '../../services/logging_service.dart';
@@ -405,7 +404,7 @@ class _WeatherStationDialogState extends State<_WeatherStationDialog> {
                 ),
               ],
               const SizedBox(height: 12),
-              // Station page and attribution
+              // Station page action and data source
               _buildPageAction(station),
               _buildAttribution(station),
             ],
@@ -432,7 +431,8 @@ class _WeatherStationDialogState extends State<_WeatherStationDialog> {
     );
   }
 
-  /// "View page" and an explicit browser fallback for a station that has one.
+  /// "View More..." action for a station that has a page. The in-app viewer
+  /// opens when supported, otherwise the external browser opens the page.
   Widget _buildPageAction(WeatherStation station) {
     final provider = WeatherStationProviderRegistry.getProvider(station.source);
     final onDemand = provider is OnDemandStationReader
@@ -441,31 +441,28 @@ class _WeatherStationDialogState extends State<_WeatherStationDialog> {
     final url = onDemand?.stationPageUrl(station.id) ?? station.dataUrl;
     if (url == null) return const SizedBox.shrink();
 
-    return Wrap(
-      spacing: 8,
-      children: [
-        TextButton.icon(
+    final accent = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Align(
+        alignment: Alignment.center,
+        child: OutlinedButton.icon(
           onPressed: () => _openStationPage(url, station),
-          icon: const Icon(Icons.public, size: 14),
-          label: const Text('View page'),
-          style: TextButton.styleFrom(
-            padding: EdgeInsets.zero,
-            minimumSize: Size.zero,
+          icon: const Icon(Icons.public, size: 16),
+          label: const Text('View More...'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 32),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            textStyle: const TextStyle(fontSize: 12),
+            foregroundColor: accent,
+            side: BorderSide(color: accent.withValues(alpha: 0.5)),
+            textStyle: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
-        TextButton(
-          onPressed: () => _openInBrowser(url),
-          style: TextButton.styleFrom(
-            padding: EdgeInsets.zero,
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            textStyle: const TextStyle(fontSize: 12),
-          ),
-          child: const Text('Open in browser'),
-        ),
-      ],
+      ),
     );
   }
 
@@ -490,41 +487,10 @@ class _WeatherStationDialogState extends State<_WeatherStationDialog> {
 
   Widget _buildAttribution(WeatherStation station) {
     final provider = WeatherStationProviderRegistry.getProvider(station.source);
-
-    // METAR links to the decoded report. Providers that publish a per-station
-    // page supply it through `dataUrl`.
-    final String url;
-    if (station.source == WeatherStationSource.awcMetar) {
-      url = 'https://aviationweather.gov/data/metar/?decoded=1&ids=${station.id}';
-    } else if ((station.source == WeatherStationSource.ffvl ||
-                station.source == WeatherStationSource.weatherUndergroundPws ||
-                station.source == WeatherStationSource.holfuy ||
-                station.source == WeatherStationSource.openWindMap ||
-                station.source == WeatherStationSource.bom) &&
-               station.dataUrl != null) {
-      url = station.dataUrl!;
-    } else {
-      url = provider.attributionUrl;
-    }
-
-    return TextButton(
-      onPressed: () async {
-        await launchUrl(
-          Uri.parse(url),
-          mode: LaunchMode.externalApplication,
-        );
-      },
-      style: TextButton.styleFrom(
-        padding: EdgeInsets.zero,
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
+    return Center(
       child: Text(
         'Data: ${provider.attributionName}',
-        style: const TextStyle(
-          fontSize: 10,
-          color: Colors.white38,
-        ),
+        style: const TextStyle(fontSize: 10, color: Colors.white54),
       ),
     );
   }
