@@ -1150,7 +1150,7 @@ Download and configure airspace overlays for flight planning and safety.
 **Problem: Map not loading or showing blank tiles**
 
 - Check internet connection
-- Try changing map provider (**Map Settings** → select different provider)
+- Try changing map provider (**Change Map Provider** button on Nearby Sites screen)
 - Clear map cache in **Database Settings** if tiles are corrupted
 - Zoom to a different location and zoom back
 
@@ -1237,7 +1237,7 @@ To view app version, build information, and credits:
 - **Back Navigation**: Use device back button or arrow in top-left
 - **Manual Entry**: Tap floating (+) button on Log Book screen
 - **Map Filters**: Tap filter icon (funnel) on Nearby Sites screen
-- **Map Settings**: Tap map settings icon (layers) on Nearby Sites screen
+- **Change Map Provider**: Tap map icon on Nearby Sites screen
 
 ### Data Locations and Limits
 

@@ -29,7 +29,7 @@ import 'site_details_screen.dart';
 import '../widgets/common/app_error_state.dart';
 import '../widgets/common/map_loading_overlay.dart';
 import '../widgets/common/app_menu_button.dart';
-import '../widgets/common/map_settings_menu.dart';
+import '../widgets/common/map_provider_menu_button.dart';
 import '../widgets/common/base_map_widget.dart';
 import '../../utils/map_provider.dart';
 import '../../services/openaip_service.dart';
@@ -187,8 +187,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
       true; // WU PWS provider enabled (default: true, has API key)
   bool _holfuyEnabled =
       true; // Holfuy provider enabled (default: true, no API key; wind loads on tap)
-  bool _hasActiveFilters =
-      false; // Cached value to avoid FutureBuilder rebuilds
   double _maxAltitudeFt = 10000.0; // Default altitude filter
   bool _airspaceClippingEnabled = true; // Default clipping enabled
   Map<IcaoClass, bool> _excludedIcaoClasses =
@@ -245,7 +243,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
     )..addListener(_onLivePilotChanged);
     unawaited(_livePilotController.initialize());
     _loadWindPreferences();
-    _updateActiveFiltersState(); // Initialize the cached active filters state
     _loadData();
     _loadFavorites(); // Pre-load favorites so they're ready on first popup open
   }
@@ -1164,21 +1161,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
     });
   }
 
-  /// Refresh all weather data (stations and forecasts) by clearing caches
-  /// and re-fetching from APIs
-  Future<void> _refreshAllWeatherData() async {
-    LoggingService.action('NearbySites', 'refresh_all_weather');
-
-    // Clear all caches to force fresh data fetch
-    _weatherStationService.clearCache();
-    _weatherService.clearCache();
-
-    // Re-fetch both weather stations and wind forecasts
-    // The existing fetch methods handle loading states, debouncing, and UI updates
-    await _fetchWeatherStations();
-    await _fetchWindDataForSites();
-  }
-
   /// Load favorite sites from database tables
   /// Queries both local sites table and PGE sites table for favorites
   /// Deduplicates sites that exist in both databases (prefer PGE version)
@@ -2010,27 +1992,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
   }
 
   // Update the cached active filters state
-  void _updateActiveFiltersState() async {
-    try {
-      final types = await _openAipService.getExcludedAirspaceTypes();
-      final classes = await _openAipService.getExcludedIcaoClasses();
-
-      // Consider filters active if any type/class is disabled or sites/forecast are disabled
-      final hasDisabledTypes = types.values.contains(false);
-      final hasDisabledClasses = classes.values.contains(false);
-
-      setState(() {
-        _hasActiveFilters =
-            !_sitesEnabled ||
-            !_forecastEnabled ||
-            hasDisabledTypes ||
-            hasDisabledClasses;
-      });
-    } catch (e) {
-      LoggingService.error('Failed to update active filters state', e);
-    }
-  }
-
   /// Handle filter apply from dialog
   void _handleFilterApply(
     bool sitesEnabled,
@@ -2337,9 +2298,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
         'selected_classes': classes.values.where((v) => v).length,
         'max_altitude_ft': maxAltitudeFt,
       });
-
-      // Update the cached active filters state
-      _updateActiveFiltersState();
     } catch (error, stackTrace) {
       LoggingService.error('Failed to apply map filters', error, stackTrace);
     }
@@ -2460,7 +2418,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
             },
             onSelected: _onFavoriteSelected,
           ),
-          MapSettingsMenu(
+          MapProviderMenuButton(
             selectedMapProvider:
                 (_mapKey.currentState as BaseMapState?)?.selectedMapProvider ??
                 MapProvider.openStreetMap,
@@ -2468,16 +2426,13 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
               (_mapKey.currentState as BaseMapState?)?.selectMapProvider(
                 provider,
               );
-              setState(() {}); // Force rebuild to update checkbox
+              setState(() {}); // Force rebuild to update the provider icon
             },
-            onRefreshAll: _refreshAllWeatherData,
-            onMapFilters: _showMapFilterDialog,
-            refreshDisabled:
-                _activeLoadingOperations.contains(
-                  LoadingOperation.weatherStations,
-                ) ||
-                _activeLoadingOperations.contains(LoadingOperation.wind),
-            hasActiveFilters: _hasActiveFilters,
+          ),
+          IconButton(
+            tooltip: 'Map Filters',
+            onPressed: _showMapFilterDialog,
+            icon: const Icon(Icons.filter_list),
           ),
           AppMenuButton(
             onDataChanged:
