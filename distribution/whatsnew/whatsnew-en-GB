@@ -1,8 +1,7 @@
-• Weather station pop-ups now use one View More... button.
-  The data source is plain text below the button.
+• Map Filters and Change Map Provider now have their own buttons on
+  the Sites app bar.
 
-• View More... now opens a station page for Aviation Weather Center
-  and NWS stations.
+• The Map Filters panel now slides in from the right like Live Pilots.
+  The panel background and controls are easier to read over the map.
 
-• Bureau of Meteorology stations now open the accessible observations
-  page for the station.
+• The old Map Settings menu and its Refresh All action are removed.
