@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../../services/logging_service.dart';
 import '../../data/models/airspace_enums.dart';
@@ -45,6 +46,9 @@ class MapFilterDialog extends StatefulWidget {
     bool clippingEnabled,
   ) onApply;
 
+  /// Called when the close button is pressed. Defaults to closing the route.
+  final VoidCallback? onClose;
+
   const MapFilterDialog({
     super.key,
     required this.sitesEnabled,
@@ -63,6 +67,7 @@ class MapFilterDialog extends StatefulWidget {
     required this.maxAltitudeFt,
     required this.clippingEnabled,
     required this.onApply,
+    this.onClose,
   });
 
   @override
@@ -219,118 +224,132 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
   }
 
 
+  ColorScheme get _colors => Theme.of(context).colorScheme;
+
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Container(
-        width: MediaQuery.of(context).size.width > 350 ? 320 : MediaQuery.of(context).size.width * 0.9,
-        constraints: const BoxConstraints(maxHeight: 600),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E1E1E),
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.3),
-              blurRadius: 16,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Header
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: const BoxDecoration(
-                color: Color(0xFF2A2A2A),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.tune, color: Colors.blue, size: 20),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Filter Map',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white70, size: 20),
-                    onPressed: () => Navigator.of(context).pop(),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                ],
-              ),
-            ),
-
-            // Content
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Horizontal Layers section
-                    _buildLayersSection(),
-
-                    // Two-column layout: (Types + Classes) | Altitude
-                    // Always shown, indented, disabled when airspace is disabled
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 24),
-                      child: IgnorePointer(
-                        ignoring: !_airspaceEnabled,
-                        child: Opacity(
-                          opacity: _airspaceEnabled ? 1.0 : 0.4,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.05),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-                            ),
-                            padding: const EdgeInsets.all(8),
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Material(
+          color: _colors.surface.withValues(alpha: 0.82),
+          elevation: 8,
+          surfaceTintColor: Colors.transparent,
+          child: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                // Header
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 0, 2),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
                             child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                // Left column: Types and Classes stacked
-                                Expanded(
-                                  flex: 7,  // Much wider column (78% width)
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [
-                                      // Airspace Types
-                                      _buildTypesColumn(),
-                                      const SizedBox(height: 12),
-                                      // ICAO Classes
-                                      _buildClassesColumn(),
-                                    ],
+                                Icon(Icons.tune, color: _colors.primary, size: 20),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Filter Map',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: _colors.onSurface,
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-
-                                // Right column: Altitude
-                                Expanded(
-                                  flex: 2,  // Narrower column (33% width)
-                                  child: _buildAltitudeColumn(),
                                 ),
                               ],
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                      IconButton(
+                        tooltip: 'Close Map Filters',
+                        onPressed: widget.onClose ?? () => Navigator.of(context).pop(),
+                        icon: Icon(Icons.close, color: _colors.onSurfaceVariant, size: 20),
+                        iconSize: 20,
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 32,
+                          height: 32,
+                        ),
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(32, 32),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+
+                // Content
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Horizontal Layers section
+                        _buildLayersSection(),
+
+                        // Two-column layout: (Types + Classes) | Altitude
+                        // Always shown, indented, disabled when airspace is disabled
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 24),
+                          child: IgnorePointer(
+                            ignoring: !_airspaceEnabled,
+                            child: Opacity(
+                              opacity: _airspaceEnabled ? 1.0 : 0.4,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: _colors.onSurface.withValues(alpha: 0.05),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: _colors.onSurface.withValues(alpha: 0.1)),
+                                ),
+                                padding: const EdgeInsets.all(8),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    // Left column: Types and Classes stacked
+                                    Expanded(
+                                      flex: 7,  // Much wider column (78% width)
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                          // Airspace Types
+                                          _buildTypesColumn(),
+                                          const SizedBox(height: 12),
+                                          // ICAO Classes
+                                          _buildClassesColumn(),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+
+                                    // Right column: Altitude
+                                    Expanded(
+                                      flex: 2,  // Narrower column (33% width)
+                                      child: _buildAltitudeColumn(),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -342,18 +361,18 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
       children: [
         Tooltip(
           message: 'Toggle map layers to customize your view',
-          textStyle: const TextStyle(color: Colors.white, fontSize: 12),
+          textStyle: TextStyle(color: _colors.onSurface, fontSize: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFF1E1E1E),
+            color: _colors.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: Colors.white24),
+            border: Border.all(color: _colors.outlineVariant),
           ),
-          child: const Text(
+          child: Text(
             'Layers',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: _colors.onSurface,
             ),
           ),
         ),
@@ -377,9 +396,14 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                     _sitesEnabled = value ?? true;
                     _applyFiltersImmediately();
                   }),
-                  activeColor: Colors.blue,
-                  checkColor: Colors.white,
-                  side: const BorderSide(color: Colors.white54),
+                  activeColor: _colors.primary,
+                  checkColor: _colors.onPrimary,
+                  fillColor: WidgetStateProperty.resolveWith((states) {
+                    return states.contains(WidgetState.selected)
+                        ? _colors.primary
+                        : Colors.transparent;
+                  }),
+                  side: BorderSide(color: _colors.outline),
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   visualDensity: VisualDensity.compact,
                 ),
@@ -389,13 +413,13 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Sites',
-                      style: TextStyle(color: Colors.white, fontSize: 12),
+                      style: TextStyle(color: _colors.onSurface, fontSize: 12),
                     ),
                     Text(
                       'Paragliding Earth',
-                      style: TextStyle(color: Colors.white54, fontSize: 10),
+                      style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 10),
                     ),
                   ],
                 ),
@@ -449,9 +473,14 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                     _weatherStationsEnabled = value ?? true;
                     _applyFiltersImmediately();
                   }),
-                  activeColor: Colors.blue,
-                  checkColor: Colors.white,
-                  side: const BorderSide(color: Colors.white54),
+                  activeColor: _colors.primary,
+                  checkColor: _colors.onPrimary,
+                  fillColor: WidgetStateProperty.resolveWith((states) {
+                    return states.contains(WidgetState.selected)
+                        ? _colors.primary
+                        : Colors.transparent;
+                  }),
+                  side: BorderSide(color: _colors.outline),
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   visualDensity: VisualDensity.compact,
                 ),
@@ -461,13 +490,13 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Weather Stations',
-                      style: TextStyle(color: Colors.white, fontSize: 12),
+                      style: TextStyle(color: _colors.onSurface, fontSize: 12),
                     ),
                     Text(
                       'Current weather observations',
-                      style: TextStyle(color: Colors.white54, fontSize: 10),
+                      style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 10),
                     ),
                   ],
                 ),
@@ -604,9 +633,14 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                       });
                     }
                   },
-                  activeColor: Colors.blue,
-                  checkColor: Colors.white,
-                  side: const BorderSide(color: Colors.white54),
+                  activeColor: _colors.primary,
+                  checkColor: _colors.onPrimary,
+                  fillColor: WidgetStateProperty.resolveWith((states) {
+                    return states.contains(WidgetState.selected)
+                        ? _colors.primary
+                        : Colors.transparent;
+                  }),
+                  side: BorderSide(color: _colors.outline),
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   visualDensity: VisualDensity.compact,
                 ),
@@ -616,13 +650,13 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Airspace',
-                      style: TextStyle(color: Colors.white, fontSize: 12),
+                      style: TextStyle(color: _colors.onSurface, fontSize: 12),
                     ),
                     Text(
                       'OpenAIP airspaces overlays',
-                      style: TextStyle(color: Colors.white54, fontSize: 10),
+                      style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 10),
                     ),
                   ],
                 ),
@@ -663,12 +697,12 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
       children: [
         Tooltip(
           message: 'Exclude these Airspace Types from the airspace overlay',
-          child: const Text(
+          child: Text(
             'Exclude Airspace Types',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: _colors.onSurface,
             ),
           ),
         ),
@@ -690,7 +724,7 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                         item.label,
                         style: TextStyle(
                           fontSize: 10,
-                          color: item.selected ? Colors.white : Colors.white70,
+                          color: item.selected ? _colors.onSurface : _colors.onSurfaceVariant,
                           fontWeight: item.selected ? FontWeight.w500 : FontWeight.normal,
                         ),
                       ),
@@ -699,7 +733,7 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                       Icon(
                         Icons.check,
                         size: 12,
-                        color: Colors.blue,
+                        color: _colors.primary,
                       ),
                   ],
                 ),
@@ -707,11 +741,11 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
             );
           },
           chipDecoration: ChipDecoration(
-            backgroundColor: Colors.blue.withValues(alpha: 0.2),
-            labelStyle: const TextStyle(color: Colors.white, fontSize: 9),
-            deleteIcon: const Icon(Icons.close, size: 10, color: Colors.white70),
+            backgroundColor: _colors.primary.withValues(alpha: 0.2),
+            labelStyle: TextStyle(color: _colors.onSurface, fontSize: 9),
+            deleteIcon: Icon(Icons.close, size: 10, color: _colors.onSurfaceVariant),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.blue.withValues(alpha: 0.5)),
+            border: Border.all(color: _colors.primary.withValues(alpha: 0.5)),
             wrap: true,
             spacing: 2,
             runSpacing: 2,
@@ -719,41 +753,41 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
           ),
           fieldDecoration: FieldDecoration(
             hintText: 'Select types to hide',
-            hintStyle: const TextStyle(color: Colors.white54, fontSize: 10),
-            backgroundColor: Colors.black.withValues(alpha: 0.3),
+            hintStyle: TextStyle(color: _colors.onSurfaceVariant, fontSize: 10),
+            backgroundColor: Colors.transparent,
             border: OutlineInputBorder(
-              borderSide: const BorderSide(color: Colors.white54),
+              borderSide: BorderSide(color: _colors.outline),
               borderRadius: BorderRadius.circular(6),
             ),
             focusedBorder: OutlineInputBorder(
-              borderSide: const BorderSide(color: Colors.blue),
+              borderSide: BorderSide(color: _colors.primary),
               borderRadius: BorderRadius.circular(6),
             ),
-            suffixIcon: const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 16),
+            suffixIcon: Icon(Icons.arrow_drop_down, color: _colors.onSurfaceVariant, size: 16),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             showClearIcon: false,
           ),
           dropdownDecoration: DropdownDecoration(
-            backgroundColor: const Color(0xFF2C2C2C),
+            backgroundColor: _colors.surfaceContainerHigh,
             marginTop: 1,
             maxHeight: 280,
             borderRadius: BorderRadius.circular(6),
             elevation: 4,
           ),
           dropdownItemDecoration: DropdownItemDecoration(
-            selectedBackgroundColor: Colors.blue.withValues(alpha: 0.3),
-            selectedTextColor: Colors.white,
-            textColor: Colors.white70,
+            selectedBackgroundColor: _colors.primary.withValues(alpha: 0.3),
+            selectedTextColor: _colors.onSurface,
+            textColor: _colors.onSurfaceVariant,
           ),
           searchDecoration: SearchFieldDecoration(
             hintText: 'Search...',
-            searchIcon: const Icon(Icons.search, color: Colors.white54, size: 14),
+            searchIcon: Icon(Icons.search, color: _colors.onSurfaceVariant, size: 14),
             border: OutlineInputBorder(
-              borderSide: const BorderSide(color: Colors.white24),
+              borderSide: BorderSide(color: _colors.outlineVariant),
               borderRadius: BorderRadius.circular(4),
             ),
             focusedBorder: OutlineInputBorder(
-              borderSide: const BorderSide(color: Colors.blue),
+              borderSide: BorderSide(color: _colors.primary),
               borderRadius: BorderRadius.circular(4),
             ),
           ),
@@ -793,12 +827,12 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
       children: [
         Tooltip(
           message: 'Exclude these Airspace Classes from the airspace overlay',
-          child: const Text(
+          child: Text(
             'Exclude ICAO Classes',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: _colors.onSurface,
             ),
           ),
         ),
@@ -820,7 +854,7 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                         item.label,
                         style: TextStyle(
                           fontSize: 10,
-                          color: item.selected ? Colors.white : Colors.white70,
+                          color: item.selected ? _colors.onSurface : _colors.onSurfaceVariant,
                           fontWeight: item.selected ? FontWeight.w500 : FontWeight.normal,
                         ),
                       ),
@@ -829,7 +863,7 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                       Icon(
                         Icons.check,
                         size: 12,
-                        color: Colors.orange,
+                        color: _colors.tertiary,
                       ),
                   ],
                 ),
@@ -837,11 +871,11 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
             );
           },
           chipDecoration: ChipDecoration(
-            backgroundColor: Colors.orange.withValues(alpha: 0.2),
-            labelStyle: const TextStyle(color: Colors.white, fontSize: 9),
-            deleteIcon: const Icon(Icons.close, size: 10, color: Colors.white70),
+            backgroundColor: _colors.tertiary.withValues(alpha: 0.2),
+            labelStyle: TextStyle(color: _colors.onSurface, fontSize: 9),
+            deleteIcon: Icon(Icons.close, size: 10, color: _colors.onSurfaceVariant),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.orange.withValues(alpha: 0.5)),
+            border: Border.all(color: _colors.tertiary.withValues(alpha: 0.5)),
             wrap: true,
             spacing: 2,
             runSpacing: 2,
@@ -849,31 +883,31 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
           ),
           fieldDecoration: FieldDecoration(
             hintText: 'Select classes to hide',
-            hintStyle: const TextStyle(color: Colors.white54, fontSize: 10),
-            backgroundColor: Colors.black.withValues(alpha: 0.3),
+            hintStyle: TextStyle(color: _colors.onSurfaceVariant, fontSize: 10),
+            backgroundColor: Colors.transparent,
             border: OutlineInputBorder(
-              borderSide: const BorderSide(color: Colors.white54),
+              borderSide: BorderSide(color: _colors.outline),
               borderRadius: BorderRadius.circular(6),
             ),
             focusedBorder: OutlineInputBorder(
-              borderSide: const BorderSide(color: Colors.blue),
+              borderSide: BorderSide(color: _colors.primary),
               borderRadius: BorderRadius.circular(6),
             ),
-            suffixIcon: const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 16),
+            suffixIcon: Icon(Icons.arrow_drop_down, color: _colors.onSurfaceVariant, size: 16),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             showClearIcon: false,
           ),
           dropdownDecoration: DropdownDecoration(
-            backgroundColor: const Color(0xFF2C2C2C),
+            backgroundColor: _colors.surfaceContainerHigh,
             marginTop: 1,
             maxHeight: 240,
             borderRadius: BorderRadius.circular(6),
             elevation: 4,
           ),
           dropdownItemDecoration: DropdownItemDecoration(
-            selectedBackgroundColor: Colors.orange.withValues(alpha: 0.3),
-            selectedTextColor: Colors.white,
-            textColor: Colors.white70,
+            selectedBackgroundColor: _colors.tertiary.withValues(alpha: 0.3),
+            selectedTextColor: _colors.onSurface,
+            textColor: _colors.onSurfaceVariant,
           ),
           onSelectionChange: (selectedItems) {
             // Convert to Map<String, bool> (true = hidden)
@@ -904,12 +938,12 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
         children: [
         Tooltip(
           message: 'Exclude airspace with lower altitude above this elevation (in feet)',
-          child: const Text(
+          child: Text(
             'Elevation',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: _colors.onSurface,
             ),
           ),
         ),
@@ -921,11 +955,11 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
               // Labels on the left
               Column(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: const [
-                  Text('30k', style: TextStyle(color: Colors.white54, fontSize: 8)),
-                  Text('20k', style: TextStyle(color: Colors.white54, fontSize: 8)),
-                  Text('10k', style: TextStyle(color: Colors.white54, fontSize: 8)),
-                  Text('0', style: TextStyle(color: Colors.white54, fontSize: 8)),
+                children: [
+                  Text('30k', style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 8)),
+                  Text('20k', style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 8)),
+                  Text('10k', style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 8)),
+                  Text('0', style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 8)),
                 ],
               ),
               const SizedBox(width: 2), // Reduced from 4 to 2
@@ -943,14 +977,14 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                             child: SliderTheme(
                               data: SliderThemeData(
                                 trackHeight: 2,
-                                thumbColor: Colors.blue,
-                                activeTrackColor: Colors.blue,
-                                inactiveTrackColor: Colors.white24,
+                                thumbColor: _colors.primary,
+                                activeTrackColor: _colors.primary,
+                                inactiveTrackColor: _colors.outlineVariant,
                                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 0),
                                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 0),
                                 tickMarkShape: const RoundSliderTickMarkShape(tickMarkRadius: 1),
-                                activeTickMarkColor: Colors.blue,
-                                inactiveTickMarkColor: Colors.white54,
+                                activeTickMarkColor: _colors.primary,
+                                inactiveTickMarkColor: _colors.onSurfaceVariant,
                               ),
                               child: SizedBox(
                                 width: constraints.maxHeight, // Use the actual available height
@@ -980,8 +1014,8 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                 width: 25,
                 child: Text(
                   '${(_maxAltitudeFt / 1000).toStringAsFixed(0)} k',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: _colors.onSurface,
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
                   ),
@@ -1003,25 +1037,25 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Model',
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w500,
-              color: Colors.white70,
+              color: _colors.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 2),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.3),
+              color: Colors.transparent,
               borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: Colors.white54),
+              border: Border.all(color: _colors.outline),
             ),
-            child: const Text(
+            child: Text(
               'Loading...',
-              style: TextStyle(color: Colors.white54, fontSize: 10),
+              style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 10),
             ),
           ),
         ],
@@ -1031,12 +1065,12 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Model',
           style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w500,
-            color: Colors.white70,
+            color: _colors.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 2),
@@ -1044,23 +1078,23 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.3),
+              color: Colors.transparent,
               borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: Colors.white54),
+              border: Border.all(color: _colors.outline),
             ),
             child: DropdownButton<WeatherModel>(
               value: _selectedWeatherModel!,
               underline: Container(),
-              dropdownColor: const Color(0xFF2C2C2C),
-              style: const TextStyle(color: Colors.white, fontSize: 10),
-              icon: const Icon(Icons.arrow_drop_down, color: Colors.white70, size: 16),
+              dropdownColor: _colors.surfaceContainerHigh,
+              style: TextStyle(color: _colors.onSurface, fontSize: 10),
+              icon: Icon(Icons.arrow_drop_down, color: _colors.onSurfaceVariant, size: 16),
               isDense: true,
             // Customize selected item display (collapsed state)
             selectedItemBuilder: (BuildContext context) {
               return WeatherModel.values.map((model) {
                 return Text(
                   model.displayName,
-                  style: const TextStyle(fontSize: 10, color: Colors.white),
+                  style: TextStyle(fontSize: 10, color: _colors.onSurface),
                   overflow: TextOverflow.ellipsis,
                 );
               }).toList();
@@ -1079,7 +1113,7 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                     ),
                     Text(
                       model.description,
-                      style: const TextStyle(fontSize: 9, color: Colors.white54),
+                      style: TextStyle(fontSize: 9, color: _colors.onSurfaceVariant),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 2,
                     ),
@@ -1174,9 +1208,14 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
               child: Checkbox(
                 value: value,
                 onChanged: onChanged,
-                activeColor: Colors.blue,
-                checkColor: Colors.white,
-                side: const BorderSide(color: Colors.white54),
+                activeColor: _colors.primary,
+                checkColor: _colors.onPrimary,
+                fillColor: WidgetStateProperty.resolveWith((states) {
+                  return states.contains(WidgetState.selected)
+                      ? _colors.primary
+                      : Colors.transparent;
+                }),
+                side: BorderSide(color: _colors.outline),
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 visualDensity: VisualDensity.compact,
               ),
@@ -1189,11 +1228,11 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                    style: TextStyle(color: _colors.onSurface, fontSize: 11),
                   ),
                   Text(
                     subtitle,
-                    style: const TextStyle(color: Colors.white54, fontSize: 9),
+                    style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 9),
                   ),
                 ],
               ),

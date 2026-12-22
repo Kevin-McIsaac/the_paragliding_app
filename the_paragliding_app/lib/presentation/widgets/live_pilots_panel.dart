@@ -557,7 +557,7 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final panelColor = theme.colorScheme.surface.withValues(alpha: 0.42);
+    final panelColor = theme.colorScheme.surface.withValues(alpha: 0.82);
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
