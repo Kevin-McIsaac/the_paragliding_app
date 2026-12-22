@@ -105,6 +105,8 @@ Widget _panelApp({
   required ValueListenable<LatLng?> mapCenter,
   ValueListenable<LatLng?>? distanceReference,
   bool locationUnknown = false,
+  int? selectedPilotId,
+  double panelWidth = 340,
   bool enabled = true,
   double radiusKm = 100,
   double speedThresholdKmh = 9,
@@ -117,10 +119,11 @@ Widget _panelApp({
   return MaterialApp(
     home: Scaffold(
       body: SizedBox(
-        width: 340,
+        width: panelWidth,
         height: 600,
         child: LivePilotsPanel(
           client: client,
+          selectedPilotId: selectedPilotId,
           livePilots: livePilots,
           mapCenter: mapCenter,
           distanceReference: distanceReference ?? mapCenter,
@@ -164,6 +167,36 @@ void main() {
     expect(find.text('Add pilot'), findsNothing);
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.text('Live pilots are off'), findsNothing);
+  });
+
+  testWidgets('help button fits the phone width and opens the help sheet',
+      (tester) async {
+    final center = ValueNotifier<LatLng?>(const LatLng(47.0, 11.0));
+    addTearDown(center.dispose);
+    await tester.pumpWidget(_panelApp(
+      client: _searchClient(const []),
+      mapCenter: center,
+      panelWidth: 276,
+    ));
+    await _pumpUntilFound(tester, find.text('Live Pilots'));
+
+    await tester.tap(find.byTooltip('How to read this'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('How to read Live Pilots'), findsOneWidget);
+    expect(find.text('First line'), findsOneWidget);
+    expect(find.text('Second line'), findsOneWidget);
+    expect(find.text('Navigate'), findsOneWidget);
+    expect(find.text('Pilot Icon'), findsOneWidget);
+    expect(find.text('Flying'), findsOneWidget);
+    expect(find.text('Landed'), findsOneWidget);
+    expect(find.text('No speed'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Close help'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('How to read Live Pilots'), findsNothing);
+    expect(find.byTooltip('How to read this'), findsOneWidget);
   });
 
   testWidgets('sorts live pilots and shows the descriptor lines', (tester) async {
@@ -273,6 +306,31 @@ void main() {
     expect(find.text('GP'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_upward), findsNWidgets(2));
     expect(find.byIcon(Icons.directions), findsNWidgets(2));
+  });
+
+  testWidgets('a selected pilot gets an accent mark in the panel',
+      (tester) async {
+    final center = ValueNotifier<LatLng?>(const LatLng(47.0, 11.0));
+    addTearDown(center.dispose);
+    await tester.pumpWidget(_panelApp(
+      client: _searchClient(const []),
+      mapCenter: center,
+      selectedPilotId: 1,
+      livePilots: [
+        _snapshot(id: 1, name: 'Blue Pilot', latitude: 47.01, longitude: 11.0),
+        _snapshot(id: 2, name: 'Green Pilot', latitude: 47.02, longitude: 11.0),
+      ],
+    ));
+    await _pumpUntilFound(tester, find.textContaining('Blue Pilot'));
+
+    expect(
+      find.byKey(const ValueKey('live_pilot_selected_mark_1')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('live_pilot_selected_mark_2')),
+      findsNothing,
+    );
   });
 
   testWidgets('shows selected pilots above other live pilots', (tester) async {

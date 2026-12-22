@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:latlong2/latlong.dart';
 
-import '../data/models/live_pilot_position.dart';
 
 const List<double> livePilotRadiusChoicesKm = [25, 50, 100, 200];
 const double defaultLivePilotRadiusKm = 100;
@@ -56,12 +55,6 @@ double livePilotBearingDegrees(
   return (math.atan2(y, x) * 180.0 / math.pi + 360.0) % 360.0;
 }
 
-/// How far back the track can show airborne movement.
-const Duration livePilotAirborneLookback = Duration(minutes: 2);
-
-/// How far a pilot must move in that window to stay airborne.
-const double livePilotAirborneDistanceKm = 0.2;
-
 /// Up to two uppercase initials from a display name.
 ///
 /// A single-word name gives one initial. A longer name gives the first
@@ -84,47 +77,12 @@ String livePilotInitials(String name) {
   return '${initials.first}${initials.last}';
 }
 
-/// True when a valid groundspeed is below the takeoff speed threshold and
-/// the recent track shows no airborne movement.
-bool livePilotIsLanded(
-  double? groundspeedKmh,
-  double speedThresholdKmh, {
-  List<LivePilotTrackPoint> track = const [],
-  Duration? fixAge,
-}) {
+/// True when a valid groundspeed is below the takeoff speed threshold.
+bool livePilotIsLanded(double? groundspeedKmh, double speedThresholdKmh) {
   if (groundspeedKmh == null || groundspeedKmh >= speedThresholdKmh) {
     return false;
   }
-  final fresh = fixAge == null || fixAge <= livePilotAirborneLookback;
-  if (fresh && livePilotTrackMovedRecently(track)) return false;
   return true;
-}
-
-/// True when the recent part of a SkyLines track moved at least
-/// [minDistanceKm] in [lookback].
-bool livePilotTrackMovedRecently(
-  List<LivePilotTrackPoint> track, {
-  Duration lookback = livePilotAirborneLookback,
-  double minDistanceKm = livePilotAirborneDistanceKm,
-}) {
-  if (track.length < 2) return false;
-  final latest = track.reduce(
-    (a, b) => a.seconds >= b.seconds ? a : b,
-  );
-  final earliestSeconds = latest.seconds - lookback.inSeconds;
-  for (final point in track) {
-    if (point.seconds < earliestSeconds || point.seconds > latest.seconds) {
-      continue;
-    }
-    final distance = livePilotDistanceKm(
-      point.latitude,
-      point.longitude,
-      latest.latitude,
-      latest.longitude,
-    );
-    if (distance >= minDistanceKm) return true;
-  }
-  return false;
 }
 
 /// The map explains an empty filtered result only after a successful live poll.

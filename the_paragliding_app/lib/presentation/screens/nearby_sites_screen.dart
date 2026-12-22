@@ -643,6 +643,11 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       );
       if (distanceKm <= _livePilotRadiusKm) result.add(skylineId);
     }
+    final selected = _selectedLivePilotId;
+    if (selected != null &&
+        _trackedPilots.any((pilot) => pilot.skyLinesUserId == selected)) {
+      result.add(selected);
+    }
     return result;
   }
 
@@ -679,7 +684,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       final track = _liveTracks[skylineId] ?? const <LivePilotTrackPoint>[];
       final lastValidSpeedKmh =
           _lastValidSpeeds[skylineId] ?? position.groundspeedKmh;
-      final fixAge = now.difference(position.reportedAt);
       snapshots.add(LivePilotSnapshot(
         pilotId: skylineId,
         displayName: pilot.displayName,
@@ -687,8 +691,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
         isLanded: livePilotIsLanded(
           lastValidSpeedKmh,
           _detectionSpeedThresholdKmh,
-          track: track,
-          fixAge: fixAge.isNegative ? Duration.zero : fixAge,
         ),
         skyLinesUserId: skylineId,
         position: position,
@@ -724,7 +726,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       final track = _liveTracks[skylineId] ?? const <LivePilotTrackPoint>[];
       final lastValidSpeedKmh =
           _lastValidSpeeds[skylineId] ?? fix.groundspeedKmh;
-      final fixAge = now.difference(fix.reportedAt);
       snapshots.add(LivePilotSnapshot(
         pilotId: skylineId,
         displayName:
@@ -733,8 +734,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
         isLanded: livePilotIsLanded(
           lastValidSpeedKmh,
           _detectionSpeedThresholdKmh,
-          track: track,
-          fixAge: fixAge.isNegative ? Duration.zero : fixAge,
         ),
         skyLinesUserId: skylineId,
         position: position,
@@ -837,6 +836,41 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     setState(() {
       _selectedLivePilotId = pilotId;
     });
+    _focusLivePilotTrack(pilotId);
+  }
+
+  void _focusLivePilotTrack(int pilotId) {
+    if (!_mapReady) return;
+    final track = _liveTracks[pilotId] ?? const <LivePilotTrackPoint>[];
+    final points = track
+        .map((point) => LatLng(point.latitude, point.longitude))
+        .toList(growable: false);
+    LoggingService.action('LivePilots', 'path_fit', {
+      'pilot_id': pilotId,
+      'points': points.length,
+    });
+    if (points.isEmpty) {
+      final fix = _liveLatestFixes[pilotId];
+      if (fix != null) {
+        _mapController.move(LatLng(fix.latitude, fix.longitude), 14);
+      }
+      return;
+    }
+    _mapController.fitCamera(
+      CameraFit.coordinates(
+        coordinates: points,
+        padding: _livePilotFitPadding(),
+        maxZoom: 15,
+      ),
+    );
+  }
+
+  EdgeInsets _livePilotFitPadding() {
+    final width = MediaQuery.sizeOf(context).width;
+    final sheetWidth = _showLivePilotsPanel ? _livePilotsPanelWidth : 0.0;
+    final right = sheetWidth > 0 ? sheetWidth + 16 : 24.0;
+    if (width - 24 - right < 24) return const EdgeInsets.all(24);
+    return EdgeInsets.fromLTRB(24, 48, right, 48);
   }
 
   void _onMapBlankTap() {
@@ -885,6 +919,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   void _onLivePilotSelectedFromPanel(int pilotId) {
     if (!_livePilotsEnabled || !_liveLatestFixes.containsKey(pilotId)) return;
     setState(() => _selectedLivePilotId = pilotId);
+    _focusLivePilotTrack(pilotId);
   }
 
   Widget _buildLivePilotsPanel() {
@@ -898,6 +933,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       livePilotsEnabled: _livePilotsEnabled,
       radiusKm: _livePilotRadiusKm,
       speedThresholdKmh: _detectionSpeedThresholdKmh,
+      selectedPilotId: _selectedLivePilotId,
       onClose: _closeLivePilotsPanel,
       onLivePilotsEnabledChanged: (value) {
         _setLivePilotsEnabledFromPanel(value);

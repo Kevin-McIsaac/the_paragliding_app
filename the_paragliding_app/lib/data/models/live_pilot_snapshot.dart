@@ -24,7 +24,7 @@ class LivePilotSnapshot {
   final bool isFiltered;
 
   /// True when the last valid groundspeed is below the takeoff speed
-  /// threshold and the recent track shows no airborne movement.
+  /// threshold.
   final bool isLanded;
 
   final int? skyLinesUserId;

@@ -17,7 +17,9 @@ import '../../services/skylines/skylines_api_client.dart';
 import '../../utils/live_pilot_descriptor.dart';
 import '../../utils/live_pilot_utils.dart';
 import 'common/app_search_field.dart';
+import 'live_pilot_help_sheet.dart';
 import 'live_pilot_initial.dart';
+import 'live_pilot_marker.dart';
 
 /// The narrow Live Pilots panel. It contains the live list, filter controls,
 /// and a compact search for adding SkyLines users.
@@ -25,6 +27,7 @@ class LivePilotsPanel extends StatefulWidget {
   const LivePilotsPanel({
     super.key,
     this.client,
+    this.selectedPilotId,
     required this.livePilots,
     required this.mapCenter,
     required this.distanceReference,
@@ -40,6 +43,7 @@ class LivePilotsPanel extends StatefulWidget {
   });
 
   final SkyLinesApiClient? client;
+  final int? selectedPilotId;
   final List<LivePilotSnapshot> livePilots;
 
   /// Center for the Within radius filter and the visible pilot set.
@@ -240,6 +244,18 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
     } finally {
       if (mounted) setState(() => _clearing = false);
     }
+  }
+
+  void _showHelp() {
+    LoggingService.action('LivePilots', 'help_opened', {});
+    unawaited(showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (context) => const LivePilotHelpSheet(),
+    ));
   }
 
   Future<void> _toggleUserAndSelect(SkyLinesUser user) async {
@@ -499,6 +515,18 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
                       ),
                     ),
                   IconButton(
+                    tooltip: 'How to read this',
+                    onPressed: _showHelp,
+                    icon: const Icon(Icons.help_outline),
+                    iconSize: 20,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 40,
+                    ),
+                  ),
+                  IconButton(
                     tooltip: 'Close Live Pilots',
                     onPressed: widget.onClose,
                     icon: const Icon(Icons.close),
@@ -728,6 +756,8 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
     }
 
     final bearing = row.descriptor.bearingDegrees;
+    final isSelected =
+        row.skylineId != null && row.skylineId == widget.selectedPilotId;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: ConstrainedBox(
@@ -754,10 +784,29 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(top: 1, right: 8),
-                        child: LivePilotInitial(
-                          initials: row.descriptor.initials,
-                          color: row.descriptor.statusColor,
-                          size: livePilotInitialPanelSize,
+                        child: Container(
+                          key: isSelected
+                              ? ValueKey(
+                                  'live_pilot_selected_mark_${row.skylineId}',
+                                )
+                              : null,
+                          width: 36,
+                          height: 36,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(
+                              color: isSelected
+                                  ? LivePilotMarker.accent
+                                  : Colors.transparent,
+                              width: 2.5,
+                            ),
+                          ),
+                          child: LivePilotInitial(
+                            initials: row.descriptor.initials,
+                            color: row.descriptor.statusColor,
+                            size: livePilotInitialPanelSize,
+                          ),
                         ),
                       ),
                       Expanded(
