@@ -20,7 +20,7 @@ import 'common/app_search_field.dart';
 import 'live_pilot_help_sheet.dart';
 import 'live_pilot_mark.dart';
 
-enum _LivePilotHeaderAction { toggleEnabled, toggleAll, help }
+enum _LivePilotHeaderAction { toggleEnabled, toggleAll }
 
 enum _LivePilotRowAction { showPath, navigate }
 
@@ -266,8 +266,6 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
               } else {
                 unawaited(_selectAllLive());
               }
-            case _LivePilotHeaderAction.help:
-              _showHelp();
           }
         } else if (choice is double) {
           widget.onRadiusChanged(choice);
@@ -299,15 +297,11 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
             enabled: widget.livePilotsEnabled && !_clearing,
             child: Text(_filters.isNotEmpty ? 'Deselect all' : 'Select all'),
           ),
-        const PopupMenuItem<Object>(
-          value: _LivePilotHeaderAction.help,
-          child: Text('How to read this'),
-        ),
       ],
       child: const SizedBox(
-        width: 40,
-        height: 40,
-        child: Icon(Icons.more_vert, size: 20),
+        width: 32,
+        height: 32,
+        child: Icon(Icons.more_vert, size: 18),
       ),
     );
   }
@@ -575,11 +569,39 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
                           ),
                         ),
                       ),
+                      IconButton(
+                        key: const ValueKey('live_pilots_help_button'),
+                        tooltip: 'How to read this',
+                        onPressed: _showHelp,
+                        icon: const Icon(Icons.info_outline),
+                        iconSize: 20,
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 32,
+                          height: 32,
+                        ),
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(32, 32),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
                       _buildHeaderMenu(),
                       IconButton(
                         tooltip: 'Close Live Pilots',
                         onPressed: widget.onClose,
                         icon: const Icon(Icons.close),
+                        iconSize: 20,
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 32,
+                          height: 32,
+                        ),
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(32, 32),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
                       ),
                     ],
                   ),
