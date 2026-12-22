@@ -172,13 +172,17 @@ void main() {
     expect(find.text('Live pilots'), findsOneWidget);
     expect(find.text('Search radius'), findsOneWidget);
     expect(find.text('Select all'), findsOneWidget);
-    expect(find.text('How to read this'), findsOneWidget);
+    expect(find.text('How to read this'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('live_pilots_help_button')),
+      findsOneWidget,
+    );
     expect(find.text('Add pilot'), findsNothing);
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.text('Live pilots are off'), findsNothing);
   });
 
-  testWidgets('header menu fits the phone width and opens the help sheet', (
+  testWidgets('info button fits the phone width and opens the help sheet', (
     tester,
   ) async {
     final center = ValueNotifier<LatLng?>(const LatLng(47.0, 11.0));
@@ -192,16 +196,14 @@ void main() {
     );
     await _pumpUntilFound(tester, find.text('Live Pilots'));
 
-    await _openHeaderMenu(tester);
-    await tester.tap(find.text('How to read this'));
+    await tester.tap(find.byKey(const ValueKey('live_pilots_help_button')));
     await tester.pumpAndSettle();
 
     expect(find.text('How to read Live Pilots'), findsOneWidget);
-    expect(find.text('Panel menu'), findsOneWidget);
     expect(find.text('First line'), findsOneWidget);
     expect(find.text('Second line'), findsOneWidget);
     expect(find.text('Row menu'), findsOneWidget);
-    expect(find.text('Map marks'), findsOneWidget);
+    expect(find.text('Pilot Icon'), findsOneWidget);
     expect(find.text('Flying'), findsOneWidget);
     expect(find.text('Landed'), findsOneWidget);
     expect(find.text('No speed'), findsOneWidget);

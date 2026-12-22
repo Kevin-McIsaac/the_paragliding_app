@@ -39,46 +39,32 @@ class LivePilotHelpSheet extends StatelessWidget {
               ],
             ),
             Text(
-              'The panel lists live pilots in two groups. Selected pilots are '
-              'above other live pilots. Rows in each group are sorted by '
-              'distance from your location. Tap a row to track or untrack the '
-              'pilot.',
+              'The panel lists live pilots in two groups: selected and other. '
+              'Selected pilots are displayed on the map. '
+              'Tap a pilot to move it between groups. '
+              'Pilots are sorted by distance to your location. ',
               style: bodyStyle,
             ),
             const SizedBox(height: 8),
             _HelpSection(
-              icon: Icons.more_vert,
-              title: 'Panel menu',
-              body:
-                  'The menu has Live pilots, Search radius, Select all or '
-                  'Deselect all, and How to read this. Live pilots turns the '
-                  'live list and map marks on or off. Search radius sets how '
-                  'far from the map center to show other live pilots. Select '
-                  'all tracks every live pilot inside the radius. Deselect all '
-                  'removes every tracked pilot.',
-              bodyStyle: bodyStyle,
-            ),
-            _HelpSection(
               icon: Icons.explore_outlined,
               title: 'First line',
               body:
-                  'Shows the name, distance and bearing from '
-                  'your GPS position to the pilot. ',
+                  'Pilot name and distance / bearing from your GPS position. ',
               bodyStyle: bodyStyle,
             ),
             _HelpSection(
               icon: Icons.show_chart,
               title: 'Second line',
               body:
-                  'The altitude (AMSL), ground speed and time since the last fix.',
+                  'Altitude (AMSL), ground speed and time since the last fix.',
               bodyStyle: bodyStyle,
             ),
             _HelpSection(
-              icon: Icons.alt_route,
+              icon: Icons.more_vert,
               title: 'Row menu',
               body:
-                  'Each row has a three-dot menu. Show path tracks the pilot '
-                  'if needed, selects it, and fits the track on the map. '
+                  'Show path draws the path on the map.  '
                   "Navigate opens your external navigation app at the pilot's "
                   'last position.',
               bodyStyle: bodyStyle,
@@ -89,14 +75,12 @@ class LivePilotHelpSheet extends StatelessWidget {
                 color: LivePilotStatus.flying.color,
                 size: 20,
               ),
-              title: 'Map marks',
+              title: 'Pilot Icon',
               body:
-                  "Each square on the map shows the pilot's two-letter initials "
-                  'and status colour. Tap a square to select the pilot and '
-                  'fit the track on the map. A purple tint marks the selected '
-                  'row in the panel. The colour bar at the start of each row '
-                  'shows the same status. Numbered circles are groups of sites, '
-                  'not pilots.',
+                  "Each pilot is displayed on the map using a square "
+                  "with the pilot's two-letter initials and status colour. "
+                  'Tap the square to select the pilot and '
+                  'fit the track on the map.',
               bodyStyle: bodyStyle,
             ),
             const SizedBox(height: 12),

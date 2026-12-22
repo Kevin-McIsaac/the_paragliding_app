@@ -499,7 +499,8 @@ class _WeatherStationDialogState extends State<_WeatherStationDialog> {
     } else if ((station.source == WeatherStationSource.ffvl ||
                 station.source == WeatherStationSource.weatherUndergroundPws ||
                 station.source == WeatherStationSource.holfuy ||
-                station.source == WeatherStationSource.openWindMap) &&
+                station.source == WeatherStationSource.openWindMap ||
+                station.source == WeatherStationSource.bom) &&
                station.dataUrl != null) {
       url = station.dataUrl!;
     } else {

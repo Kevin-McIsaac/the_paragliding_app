@@ -9,6 +9,17 @@ import '../../utils/map_constants.dart';
 import '../logging_service.dart';
 import 'weather_station_provider.dart';
 
+/// Build the public BOM page for a station.
+///
+/// The XML feed uses a six-digit bom-id (for example, 009291). The website
+/// page uses the WMO id (for example, 94151) under the state observation
+/// product (for example, IDW60801).
+String? buildBomStationPageUrl(String pageProductId, String? wmoId) {
+  final id = wmoId?.trim();
+  if (id == null || id.isEmpty) return null;
+  return 'https://www.bom.gov.au/products/$pageProductId/$pageProductId.$id.shtml';
+}
+
 /// Bureau of Meteorology (BOM) weather station provider from reg.bom.gov.au
 /// Provides Australian weather stations with real-time observations (~700 stations)
 ///
@@ -427,6 +438,7 @@ class BomWeatherProvider implements WeatherStationProvider {
       final lonStr = stationNode.getAttribute('lon');
       final heightStr = stationNode.getAttribute('stn-height');
       final type = stationNode.getAttribute('type'); // AWS or PAWS
+      final wmoId = stationNode.getAttribute('wmo-id');
 
       if (bomId == null || name == null || latStr == null || lonStr == null) {
         return null; // Skip stations without required attributes
@@ -500,6 +512,7 @@ class BomWeatherProvider implements WeatherStationProvider {
         elevation: height,
         source: WeatherStationSource.bom,
         observationType: observationType,
+        dataUrl: buildBomStationPageUrl(state.pageProductId, wmoId),
         windData: WindData(
           speedKmh: windSpeed ?? 0,
           directionDegrees: windDir ?? 0,
@@ -561,11 +574,13 @@ class BomWeatherProvider implements WeatherStationProvider {
 class _BomState {
   final String code; // 'WA', 'NSW', etc.
   final String productId; // 'IDW60920', etc.
+  final String pageProductId; // 'IDW60801', etc.
   final LatLngBounds bounds; // Approximate state boundary
 
   const _BomState({
     required this.code,
     required this.productId,
+    required this.pageProductId,
     required this.bounds,
   });
 
@@ -579,6 +594,7 @@ final List<_BomState> _australianStates = [
   _BomState(
     code: 'WA',
     productId: 'IDW60920',
+    pageProductId: 'IDW60801',
     bounds: LatLngBounds(
       LatLng(-35.0, 113.0), // SW corner
       LatLng(-13.0, 129.0), // NE corner
@@ -587,6 +603,7 @@ final List<_BomState> _australianStates = [
   _BomState(
     code: 'NT',
     productId: 'IDD60920',
+    pageProductId: 'IDD60801',
     bounds: LatLngBounds(
       LatLng(-26.0, 129.0),
       LatLng(-11.0, 138.0),
@@ -595,6 +612,7 @@ final List<_BomState> _australianStates = [
   _BomState(
     code: 'SA',
     productId: 'IDS60920',
+    pageProductId: 'IDS60801',
     bounds: LatLngBounds(
       LatLng(-38.0, 129.0),
       LatLng(-26.0, 141.0),
@@ -603,6 +621,7 @@ final List<_BomState> _australianStates = [
   _BomState(
     code: 'QLD',
     productId: 'IDQ60920',
+    pageProductId: 'IDQ60801',
     bounds: LatLngBounds(
       LatLng(-29.0, 138.0),
       LatLng(-9.0, 154.0),
@@ -611,6 +630,7 @@ final List<_BomState> _australianStates = [
   _BomState(
     code: 'NSW',
     productId: 'IDN60920',
+    pageProductId: 'IDN60801',
     bounds: LatLngBounds(
       LatLng(-38.0, 141.0),
       LatLng(-28.0, 154.0),
@@ -619,6 +639,7 @@ final List<_BomState> _australianStates = [
   _BomState(
     code: 'VIC',
     productId: 'IDV60920',
+    pageProductId: 'IDV60801',
     bounds: LatLngBounds(
       LatLng(-39.0, 141.0),
       LatLng(-34.0, 150.0),
@@ -627,6 +648,7 @@ final List<_BomState> _australianStates = [
   _BomState(
     code: 'TAS',
     productId: 'IDT60920',
+    pageProductId: 'IDT60801',
     bounds: LatLngBounds(
       LatLng(-44.0, 144.0),
       LatLng(-40.0, 149.0),
