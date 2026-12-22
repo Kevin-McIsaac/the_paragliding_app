@@ -49,8 +49,7 @@ class LivePilotHelpSheet extends StatelessWidget {
             _HelpSection(
               icon: Icons.explore_outlined,
               title: 'First line',
-              body:
-                  'Pilot name and distance / bearing from your GPS position. ',
+              body: 'Pilot name.',
               bodyStyle: bodyStyle,
             ),
             _HelpSection(
@@ -61,12 +60,24 @@ class LivePilotHelpSheet extends StatelessWidget {
               bodyStyle: bodyStyle,
             ),
             _HelpSection(
-              icon: Icons.more_vert,
-              title: 'Row menu',
+              leading: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.directions, size: 20, color: Colors.blue),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.visibility,
+                    size: 20,
+                    color: livePilotAccent,
+                  ),
+                ],
+              ),
+              title: 'Third line',
               body:
-                  'Show path draws the path on the map.  '
-                  "Navigate opens your external navigation app at the pilot's "
-                  'last position.',
+                  'Shows distance and bearing from your GPS position, then '
+                  'Navigate and Show path. Navigate opens your external '
+                  "navigation app at the pilot's last position. Show path "
+                  'toggles the path on and off and highlights the icon.',
               bodyStyle: bodyStyle,
             ),
             _HelpSection(

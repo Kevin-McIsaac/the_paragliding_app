@@ -151,7 +151,8 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
   static const String _forecastEnabledKey = 'nearby_sites_forecast_enabled';
   static const String _weatherStationsEnabledKey =
       'nearby_sites_weather_stations_enabled';
-  static const double _livePilotsPanelWidth = 200;
+  // Fits the maximum second-line label (138 dp) plus row padding.
+  static const double _livePilotsPanelWidth = 160;
 
   // Bounds-based loading state using MapBoundsManager
   LatLngBounds? _currentBounds;
@@ -624,6 +625,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
       onPilotSelected: (value) {
         _livePilotController.selectFromPanel(value);
       },
+      onPilotSelectionCleared: _livePilotController.clearSelection,
       onFiltersChanged: () {
         _livePilotController.reloadTrackedPilots();
       },

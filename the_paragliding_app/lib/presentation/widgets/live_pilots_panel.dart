@@ -20,10 +20,6 @@ import 'common/app_search_field.dart';
 import 'live_pilot_help_sheet.dart';
 import 'live_pilot_mark.dart';
 
-enum _LivePilotHeaderAction { toggleEnabled, toggleAll }
-
-enum _LivePilotRowAction { showPath, navigate }
-
 /// The narrow Live Pilots panel. It contains the live list, filter controls,
 /// and a compact search for adding SkyLines users.
 class LivePilotsPanel extends StatefulWidget {
@@ -42,6 +38,7 @@ class LivePilotsPanel extends StatefulWidget {
     required this.onLivePilotsEnabledChanged,
     required this.onRadiusChanged,
     required this.onPilotSelected,
+    required this.onPilotSelectionCleared,
     required this.onFiltersChanged,
   });
 
@@ -64,6 +61,7 @@ class LivePilotsPanel extends StatefulWidget {
   final ValueChanged<bool> onLivePilotsEnabledChanged;
   final ValueChanged<double> onRadiusChanged;
   final ValueChanged<int> onPilotSelected;
+  final VoidCallback onPilotSelectionCleared;
   final VoidCallback onFiltersChanged;
 
   @override
@@ -251,59 +249,77 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
 
   Widget _buildHeaderMenu() {
     final canSelect = !_loadingFilters && _filtersError == null;
-    return PopupMenuButton<Object>(
-      key: const ValueKey('live_pilots_header_menu'),
-      tooltip: 'Live Pilots options',
-      padding: EdgeInsets.zero,
-      onSelected: (choice) {
-        if (choice is _LivePilotHeaderAction) {
-          switch (choice) {
-            case _LivePilotHeaderAction.toggleEnabled:
-              widget.onLivePilotsEnabledChanged(!widget.livePilotsEnabled);
-            case _LivePilotHeaderAction.toggleAll:
-              if (_filters.isNotEmpty) {
-                unawaited(_clearFilter());
-              } else {
-                unawaited(_selectAllLive());
-              }
-          }
-        } else if (choice is double) {
-          widget.onRadiusChanged(choice);
-        }
+    final radiusLabel = _radiusLabel();
+    return MenuAnchor(
+      builder: (context, controller, child) {
+        return IconButton(
+          key: const ValueKey('live_pilots_header_menu'),
+          tooltip: 'Live Pilots options',
+          onPressed: () {
+            if (controller.isOpen) {
+              controller.close();
+            } else {
+              controller.open();
+            }
+          },
+          icon: const Icon(Icons.more_vert, size: 18),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+          style: IconButton.styleFrom(
+            minimumSize: const Size(32, 32),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        );
       },
-      itemBuilder: (_) => [
-        CheckedPopupMenuItem<Object>(
-          value: _LivePilotHeaderAction.toggleEnabled,
-          checked: widget.livePilotsEnabled,
+      menuChildren: [
+        CheckboxMenuButton(
+          value: widget.livePilotsEnabled,
+          onChanged: (value) {
+            widget.onLivePilotsEnabledChanged(value ?? false);
+          },
           child: const Text('Live pilots'),
         ),
-        const PopupMenuDivider(),
-        const PopupMenuItem<Object>(
-          enabled: false,
-          height: 30,
-          child: Text('Search radius'),
-        ),
-        for (final radius in livePilotRadiusChoicesKm)
-          CheckedPopupMenuItem<Object>(
-            value: radius,
-            checked: widget.radiusKm == radius,
-            enabled: widget.livePilotsEnabled,
-            child: Text('${radius.round()} km'),
+        const Divider(height: 1),
+        if (widget.livePilotsEnabled)
+          SubmenuButton(
+            menuChildren: [
+              for (final radius in livePilotRadiusChoicesKm)
+                MenuItemButton(
+                  leadingIcon: widget.radiusKm == radius
+                      ? const Icon(Icons.check, size: 18)
+                      : const SizedBox(width: 18),
+                  onPressed: () => widget.onRadiusChanged(radius),
+                  child: Text(_radiusOptionLabel(radius)),
+                ),
+            ],
+            child: Text('Search radius ($radiusLabel)'),
+          )
+        else
+          MenuItemButton(
+            onPressed: null,
+            child: Text('Search radius ($radiusLabel)'),
           ),
-        const PopupMenuDivider(),
+        const Divider(height: 1),
         if (canSelect)
-          PopupMenuItem<Object>(
-            value: _LivePilotHeaderAction.toggleAll,
-            enabled: widget.livePilotsEnabled && !_clearing,
+          MenuItemButton(
+            onPressed: widget.livePilotsEnabled && !_clearing
+                ? (_filters.isNotEmpty
+                      ? () => unawaited(_clearFilter())
+                      : () => unawaited(_selectAllLive()))
+                : null,
             child: Text(_filters.isNotEmpty ? 'Deselect all' : 'Select all'),
           ),
+        MenuItemButton(
+          onPressed: _showHelp,
+          child: const Text('How to read this'),
+        ),
       ],
-      child: const SizedBox(
-        width: 32,
-        height: 32,
-        child: Icon(Icons.more_vert, size: 18),
-      ),
     );
+  }
+
+  String _radiusOptionLabel(double radiusKm) {
+    final km = radiusKm.round();
+    return '$km km';
   }
 
   void _showHelp() {
@@ -569,23 +585,6 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
                           ),
                         ),
                       ),
-                      IconButton(
-                        key: const ValueKey('live_pilots_help_button'),
-                        tooltip: 'How to read this',
-                        onPressed: _showHelp,
-                        icon: const Icon(Icons.info_outline),
-                        iconSize: 20,
-                        padding: EdgeInsets.zero,
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 32,
-                          height: 32,
-                        ),
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size(32, 32),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                      ),
                       _buildHeaderMenu(),
                       IconButton(
                         tooltip: 'Close Live Pilots',
@@ -781,147 +780,169 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
     final onToggle = filter != null
         ? () => _removeFilter(filter)
         : () => _toggleUser(user!);
+    final skylineId = row.skylineId;
+    final name = row.descriptor.name;
+    final isSelected =
+        skylineId != null && skylineId == widget.selectedPilotId;
     VoidCallback? onShowPath;
-    if (row.canSelect && row.skylineId != null) {
+    if (isSelected) {
+      onShowPath = widget.onPilotSelectionCleared;
+    } else if (row.canSelect && skylineId != null) {
       if (filter != null) {
-        onShowPath = () => widget.onPilotSelected(row.skylineId!);
+        onShowPath = () => widget.onPilotSelected(skylineId);
       } else if (user != null) {
         onShowPath = () => _toggleUserAndSelect(user);
       }
     }
     final bearing = row.descriptor.bearingDegrees;
-    final isSelected =
-        row.skylineId != null && row.skylineId == widget.selectedPilotId;
     final canNavigate = row.position != null;
-    final hasMenu = onShowPath != null || canNavigate;
-    return Container(
-      key: isSelected
-          ? ValueKey('live_pilot_selected_row_${row.skylineId}')
-          : null,
-      decoration: isSelected
-          ? BoxDecoration(color: livePilotAccent.withValues(alpha: 0.12))
-          : null,
-      child: Padding(
-        padding: const EdgeInsets.only(right: 2),
-        child: ConstrainedBox(
+    return Padding(
+      padding: const EdgeInsets.only(right: 2),
+      child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 56),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 8, top: 10),
-                child: Container(
-                  key: ValueKey('live_pilot_status_bar_${row.skylineId}'),
-                  width: 4,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: row.descriptor.statusColor,
-                    borderRadius: BorderRadius.circular(2),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: 8,
+                    top: 7,
+                    bottom: 7,
+                  ),
+                  child: Container(
+                    key: ValueKey('live_pilot_status_bar_$skylineId'),
+                    width: 4,
+                    decoration: BoxDecoration(
+                      color: row.descriptor.statusColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  label: filter != null
-                      ? 'Untrack ${row.descriptor.name}'
-                      : 'Track ${row.descriptor.name}',
-                  child: InkWell(
-                    onTap: busy ? null : onToggle,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 7, bottom: 7),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  row.descriptor.name,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    label: filter != null
+                        ? 'Untrack $name'
+                        : 'Track $name',
+                    child: InkWell(
+                      onTap: busy ? null : onToggle,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 7, bottom: 7),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              key: ValueKey('live_pilot_name_$skylineId'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              row.descriptor.metrics,
+                              key: ValueKey('live_pilot_metrics_$skylineId'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 10.5),
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              key: ValueKey('live_pilot_third_line_$skylineId'),
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Text(
+                                  row.descriptor.distanceLabel,
+                                  key: ValueKey('live_pilot_distance_$skylineId'),
                                   maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
                                     fontWeight: FontWeight.w600,
+                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                row.descriptor.distanceLabel,
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              if (bearing != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 2),
-                                  child: Transform.rotate(
-                                    angle: bearing * math.pi / 180,
-                                    child: Icon(
-                                      Icons.arrow_upward,
-                                      size: 10,
-                                      color: theme.colorScheme.onSurfaceVariant,
+                                if (bearing != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 2),
+                                    child: Transform.rotate(
+                                      angle: bearing * math.pi / 180,
+                                      child: Icon(
+                                        Icons.arrow_upward,
+                                        key: ValueKey('live_pilot_bearing_$skylineId'),
+                                        size: 10,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
                                     ),
                                   ),
+                                IconButton(
+                                  key: ValueKey('live_pilot_navigate_$skylineId'),
+                                  tooltip: 'Navigate to $name',
+                                  onPressed: canNavigate && !busy
+                                      ? () => unawaited(_navigateToPilot(row))
+                                      : null,
+                                  icon: const Icon(Icons.directions, size: 18),
+                                  color: Colors.blue,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 32,
+                                    height: 18,
+                                  ),
+                                  style: IconButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: const Size(32, 18),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
                                 ),
-                            ],
-                          ),
-                          Text(
-                            row.descriptor.metrics,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 10.5),
-                          ),
-                        ],
+                                IconButton(
+                                  key: ValueKey('live_pilot_show_path_$skylineId'),
+                                  tooltip: isSelected ? 'Hide path' : 'Show path',
+                                  onPressed: busy ? null : onShowPath,
+                                  isSelected: isSelected,
+                                  icon: const Icon(
+                                    Icons.visibility,
+                                    size: 18,
+                                    color: livePilotAccent,
+                                  ),
+                                  selectedIcon: const Icon(
+                                    Icons.visibility,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 32,
+                                    height: 18,
+                                  ),
+                                  style: IconButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: const Size(32, 18),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    backgroundColor: isSelected
+                                        ? livePilotAccent
+                                        : null,
+                                    shape: const CircleBorder(),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              if (hasMenu)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: PopupMenuButton<_LivePilotRowAction>(
-                    key: ValueKey('live_pilot_row_menu_${row.skylineId}'),
-                    tooltip: '${row.descriptor.name} actions',
-                    padding: EdgeInsets.zero,
-                    enabled: !busy,
-                    onSelected: (action) {
-                      switch (action) {
-                        case _LivePilotRowAction.showPath:
-                          onShowPath?.call();
-                        case _LivePilotRowAction.navigate:
-                          unawaited(_navigateToPilot(row));
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      if (onShowPath != null)
-                        const PopupMenuItem(
-                          value: _LivePilotRowAction.showPath,
-                          child: Text('Show path'),
-                        ),
-                      if (canNavigate)
-                        const PopupMenuItem(
-                          value: _LivePilotRowAction.navigate,
-                          child: Text('Navigate'),
-                        ),
-                    ],
-                    child: const SizedBox(
-                      width: 34,
-                      height: 40,
-                      child: Icon(Icons.more_vert, size: 18),
-                    ),
-                  ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
     );
   }
 
