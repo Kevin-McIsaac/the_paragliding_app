@@ -228,6 +228,12 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
   late final LivePilotController _livePilotController;
   bool _showLivePilotsPanel = false;
 
+  // Map filter side panel state
+  bool _showMapFilterPanel = false;
+  Map<String, bool> _filterAirspaceTypes = const {};
+  Map<String, bool> _filterIcaoClasses = const {};
+  bool _filterClippingEnabled = true;
+
   // Favorites state, in menu order - see groupFavorites.
   List<FavoriteRow> _favoriteRows = [];
 
@@ -583,10 +589,16 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
 
   void _onMapBlankTap() {
     _livePilotController.clearSelection();
+    if (_showMapFilterPanel) {
+      setState(() => _showMapFilterPanel = false);
+    }
   }
 
   void _toggleLivePilotsPanel() {
-    setState(() => _showLivePilotsPanel = !_showLivePilotsPanel);
+    setState(() {
+      _showLivePilotsPanel = !_showLivePilotsPanel;
+      if (_showLivePilotsPanel) _showMapFilterPanel = false;
+    });
   }
 
   void _closeLivePilotsPanel() {
@@ -625,6 +637,31 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
       onPilotSelectionCleared: _livePilotController.clearSelection,
       onFiltersChanged: () {
         _livePilotController.reloadTrackedPilots();
+      },
+    );
+  }
+
+  Widget _buildMapFilterPanel() {
+    return MapFilterDialog(
+      key: const ValueKey('map_filter_panel'),
+      sitesEnabled: _sitesEnabled,
+      airspaceEnabled: _airspaceEnabled,
+      forecastEnabled: _forecastEnabled,
+      weatherStationsEnabled: _weatherStationsEnabled,
+      metarEnabled: _metarEnabled,
+      nwsEnabled: _nwsEnabled,
+      openWindMapEnabled: _openWindMapEnabled,
+      ffvlEnabled: _ffvlEnabled,
+      bomEnabled: _bomEnabled,
+      wundergroundPwsEnabled: _wundergroundPwsEnabled,
+      holfuyEnabled: _holfuyEnabled,
+      airspaceTypes: _filterAirspaceTypes,
+      icaoClasses: _filterIcaoClasses,
+      maxAltitudeFt: _maxAltitudeFt,
+      clippingEnabled: _filterClippingEnabled,
+      onApply: _handleFilterApply,
+      onClose: () {
+        if (mounted) setState(() => _showMapFilterPanel = false);
       },
     );
   }
@@ -1939,8 +1976,12 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
     );
   }
 
-  /// Show map filter dialog
-  void _showMapFilterDialog() async {
+  /// Toggle the map filter side panel.
+  Future<void> _toggleMapFilterPanel() async {
+    if (_showMapFilterPanel) {
+      setState(() => _showMapFilterPanel = false);
+      return;
+    }
     try {
       // Get current filter states
       final airspaceTypesEnum = await _openAipService
@@ -1948,43 +1989,24 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
       final icaoClassesEnum = await _openAipService.getExcludedIcaoClasses();
       final clippingEnabled = await _openAipService.isClippingEnabled();
 
-      // Convert enum maps to string maps for dialog
-      final airspaceTypes = <String, bool>{
-        for (final entry in airspaceTypesEnum.entries)
-          entry.key.abbreviation: entry.value,
-      };
-      final icaoClasses = <String, bool>{
-        for (final entry in icaoClassesEnum.entries)
-          entry.key.abbreviation: entry.value,
-      };
-
       if (!mounted) return;
 
-      await showDialog<String>(
-        context: context,
-        barrierColor: Colors.black54,
-        builder: (context) => _DraggableFilterDialog(
-          sitesEnabled: _sitesEnabled,
-          airspaceEnabled: _airspaceEnabled,
-          forecastEnabled: _forecastEnabled,
-          weatherStationsEnabled: _weatherStationsEnabled,
-          metarEnabled: _metarEnabled,
-          nwsEnabled: _nwsEnabled,
-          openWindMapEnabled: _openWindMapEnabled,
-          ffvlEnabled: _ffvlEnabled,
-          bomEnabled: _bomEnabled,
-          wundergroundPwsEnabled: _wundergroundPwsEnabled,
-          holfuyEnabled: _holfuyEnabled,
-          airspaceTypes: airspaceTypes,
-          icaoClasses: icaoClasses,
-          maxAltitudeFt: _maxAltitudeFt,
-          clippingEnabled: clippingEnabled,
-          onApply: _handleFilterApply,
-        ),
-      );
+      setState(() {
+        _filterAirspaceTypes = <String, bool>{
+          for (final entry in airspaceTypesEnum.entries)
+            entry.key.abbreviation: entry.value,
+        };
+        _filterIcaoClasses = <String, bool>{
+          for (final entry in icaoClassesEnum.entries)
+            entry.key.abbreviation: entry.value,
+        };
+        _filterClippingEnabled = clippingEnabled;
+        _showLivePilotsPanel = false;
+        _showMapFilterPanel = true;
+      });
     } catch (error, stackTrace) {
       LoggingService.error(
-        'Failed to show map filter dialog',
+        'Failed to show map filter panel',
         error,
         stackTrace,
       );
@@ -2315,6 +2337,8 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
       hasMapCenter: _livePilotController.mapCenter.value != null,
       hasVisiblePilots: visibleLivePilots.isNotEmpty,
     );
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final mapFilterPanelWidth = screenWidth > 350 ? 320.0 : screenWidth * 0.9;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sites'),
@@ -2331,11 +2355,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
           ),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Live Pilots',
-            onPressed: _toggleLivePilotsPanel,
-            icon: const Icon(Icons.paragliding),
-          ),
           // Favorites PopupMenuButton
           PopupMenuButton<ParaglidingSite>(
             icon: const Icon(Icons.favorite),
@@ -2418,6 +2437,16 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
             },
             onSelected: _onFavoriteSelected,
           ),
+          IconButton(
+            tooltip: 'Live Pilots',
+            onPressed: _toggleLivePilotsPanel,
+            icon: const Icon(Icons.paragliding),
+          ),
+          IconButton(
+            tooltip: 'Map Filters',
+            onPressed: _toggleMapFilterPanel,
+            icon: const Icon(Icons.filter_list),
+          ),
           MapProviderMenuButton(
             selectedMapProvider:
                 (_mapKey.currentState as BaseMapState?)?.selectedMapProvider ??
@@ -2428,11 +2457,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
               );
               setState(() {}); // Force rebuild to update the provider icon
             },
-          ),
-          IconButton(
-            tooltip: 'Map Filters',
-            onPressed: _showMapFilterDialog,
-            icon: const Icon(Icons.filter_list),
           ),
           AppMenuButton(
             onDataChanged:
@@ -2571,6 +2595,48 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
                               : const SizedBox.shrink(
                                   key: ValueKey(
                                     'live_pilots_side_sheet_hidden',
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+
+                    // Map filter side panel
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      bottom: 0,
+                      width: mapFilterPanelWidth,
+                      child: IgnorePointer(
+                        ignoring: !_showMapFilterPanel,
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 280),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, animation) =>
+                              SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(1, 0),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: child,
+                              ),
+                          layoutBuilder: (currentChild, previousChildren) =>
+                              Stack(
+                                fit: StackFit.expand,
+                                children: [...previousChildren, ?currentChild],
+                              ),
+                          child: _showMapFilterPanel
+                              ? ClipRRect(
+                                  key: const ValueKey('map_filter_side_sheet'),
+                                  borderRadius: const BorderRadius.horizontal(
+                                    left: Radius.circular(16),
+                                  ),
+                                  child: _buildMapFilterPanel(),
+                                )
+                              : const SizedBox.shrink(
+                                  key: ValueKey(
+                                    'map_filter_side_sheet_hidden',
                                   ),
                                 ),
                         ),
@@ -2768,121 +2834,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
             ),
         ],
       ),
-    );
-  }
-}
-
-class _DraggableFilterDialog extends StatefulWidget {
-  final bool sitesEnabled;
-  final bool airspaceEnabled;
-  final bool forecastEnabled;
-  final bool weatherStationsEnabled;
-  final bool metarEnabled;
-  final bool nwsEnabled;
-  final bool openWindMapEnabled;
-  final bool ffvlEnabled;
-  final bool bomEnabled;
-  final bool wundergroundPwsEnabled;
-  final bool holfuyEnabled;
-  final Map<String, bool> airspaceTypes;
-  final Map<String, bool> icaoClasses;
-  final double maxAltitudeFt;
-  final bool clippingEnabled;
-  final Function(
-    bool sitesEnabled,
-    bool airspaceEnabled,
-    bool forecastEnabled,
-    bool weatherStationsEnabled,
-    bool metarEnabled,
-    bool nwsEnabled,
-    bool openWindMapEnabled,
-    bool ffvlEnabled,
-    bool bomEnabled,
-    bool wundergroundPwsEnabled,
-    bool holfuyEnabled,
-    Map<String, bool> types,
-    Map<String, bool> classes,
-    double maxAltitudeFt,
-    bool clippingEnabled,
-  )
-  onApply;
-
-  const _DraggableFilterDialog({
-    required this.sitesEnabled,
-    required this.airspaceEnabled,
-    required this.forecastEnabled,
-    required this.weatherStationsEnabled,
-    required this.metarEnabled,
-    required this.nwsEnabled,
-    required this.openWindMapEnabled,
-    required this.ffvlEnabled,
-    required this.bomEnabled,
-    required this.wundergroundPwsEnabled,
-    required this.holfuyEnabled,
-    required this.airspaceTypes,
-    required this.icaoClasses,
-    required this.maxAltitudeFt,
-    required this.clippingEnabled,
-    required this.onApply,
-  });
-
-  @override
-  State<_DraggableFilterDialog> createState() => _DraggableFilterDialogState();
-}
-
-class _DraggableFilterDialogState extends State<_DraggableFilterDialog> {
-  late Offset _position = const Offset(16, 80); // Start in top-left
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        // Positioned dialog
-        Positioned(
-          left: _position.dx,
-          top: _position.dy,
-          child: GestureDetector(
-            onPanUpdate: (details) {
-              setState(() {
-                _position += details.delta;
-                // Keep dialog within screen bounds
-                final screenSize = MediaQuery.of(context).size;
-                _position = Offset(
-                  _position.dx.clamp(
-                    0,
-                    screenSize.width - 300,
-                  ), // Assume dialog width ~300
-                  _position.dy.clamp(
-                    0,
-                    screenSize.height - 600,
-                  ), // Assume dialog height ~600
-                );
-              });
-            },
-            child: Material(
-              color: Colors.transparent,
-              child: MapFilterDialog(
-                sitesEnabled: widget.sitesEnabled,
-                airspaceEnabled: widget.airspaceEnabled,
-                forecastEnabled: widget.forecastEnabled,
-                weatherStationsEnabled: widget.weatherStationsEnabled,
-                metarEnabled: widget.metarEnabled,
-                nwsEnabled: widget.nwsEnabled,
-                openWindMapEnabled: widget.openWindMapEnabled,
-                ffvlEnabled: widget.ffvlEnabled,
-                bomEnabled: widget.bomEnabled,
-                wundergroundPwsEnabled: widget.wundergroundPwsEnabled,
-                holfuyEnabled: widget.holfuyEnabled,
-                airspaceTypes: widget.airspaceTypes,
-                icaoClasses: widget.icaoClasses,
-                maxAltitudeFt: widget.maxAltitudeFt,
-                clippingEnabled: widget.clippingEnabled,
-                onApply: widget.onApply,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
