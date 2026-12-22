@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 
@@ -17,13 +16,9 @@ class SkyLinesUser {
 /// The part of a SkyLines profile that the live overlay needs.
 class SkyLinesProfile {
   const SkyLinesProfile({
-    required this.id,
-    required this.name,
     required this.trackingDelayMinutes,
   });
 
-  final int id;
-  final String name;
   final int trackingDelayMinutes;
 }
 
@@ -243,12 +238,9 @@ class SkyLinesApiClient {
       for (final item in pilots) {
         if (item is! Map) continue;
         final id = item['id'];
-        final name = item['name'];
         final delay = item['trackingDelay'];
         if (id is! int) continue;
         data.profiles[id] = SkyLinesProfile(
-          id: id,
-          name: name is String ? name : id.toString(),
           trackingDelayMinutes:
               delay is num ? delay.round().clamp(0, 60).toInt() : 0,
         );
@@ -270,17 +262,12 @@ class SkyLinesApiClient {
 
   List<LivePilotTrackPoint>? _decodeTrack(Map<dynamic, dynamic> flight) {
     final points = flight['points'];
-    final times = flight['barogram_t'];
-    if (points is! String ||
-        times is! String ||
-        points.isEmpty ||
-        times.isEmpty) {
+    if (points is! String || points.isEmpty) {
       return null;
     }
     try {
       final coordinates = decodeSkyLinesDeltas(points, stride: 2);
-      final seconds = decodeSkyLinesDeltas(times, stride: 1, factor: 1);
-      final count = math.min(coordinates.length ~/ 2, seconds.length);
+      final count = coordinates.length ~/ 2;
       if (count < 1) return null;
 
       final result = <LivePilotTrackPoint>[];
@@ -299,7 +286,6 @@ class SkyLinesApiClient {
         result.add(LivePilotTrackPoint(
           latitude: latitude,
           longitude: longitude,
-          seconds: seconds[i],
         ));
       }
       return result;

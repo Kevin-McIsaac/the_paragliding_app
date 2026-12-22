@@ -10,7 +10,6 @@ class LivePilotSnapshot {
     required this.displayName,
     required this.now,
     required this.trackingDelayMinutes,
-    this.isFiltered = false,
     this.isLanded = false,
     this.skyLinesUserId,
     this.position,
@@ -21,7 +20,6 @@ class LivePilotSnapshot {
   /// Stable identity for this overlay. For SkyLines data this is the user id.
   final int pilotId;
   final String displayName;
-  final bool isFiltered;
 
   /// True when the last valid groundspeed is below the takeoff speed
   /// threshold.
@@ -35,13 +33,6 @@ class LivePilotSnapshot {
 
   /// The most recent non-null groundspeed reading for this pilot.
   final double? lastValidSpeedKmh;
-
-  String? get skyLinesId => skyLinesUserId?.toString();
-
-  double? get latitude => position?.latitude;
-  double? get longitude => position?.longitude;
-
-  bool get hasPosition => position != null;
 
   /// The configured source delay makes the position older than the clock reads.
   bool get isDelayed => trackingDelayMinutes > 0;

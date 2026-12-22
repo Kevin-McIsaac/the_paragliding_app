@@ -33,42 +33,15 @@ class LivePilotPosition {
 
   /// Delay that the source applies before a report becomes visible.
   final int trackingDelayMinutes;
-
-  LivePilotPosition copyWith({
-    int? trackingDelayMinutes,
-    DateTime? savedAt,
-    double? altitudeMeters,
-    double? groundspeedKmh,
-    double? headingDegrees,
-  }) {
-    return LivePilotPosition(
-      pilotId: pilotId,
-      source: source,
-      sourceId: sourceId,
-      latitude: latitude,
-      longitude: longitude,
-      altitudeMeters: altitudeMeters ?? this.altitudeMeters,
-      groundspeedKmh: groundspeedKmh ?? this.groundspeedKmh,
-      headingDegrees: headingDegrees ?? this.headingDegrees,
-      reportedAt: reportedAt,
-      savedAt: savedAt ?? this.savedAt,
-      trackingDelayMinutes: trackingDelayMinutes ?? this.trackingDelayMinutes,
-    );
-  }
 }
 
 /// One point on a SkyLines track.
-///
-/// [seconds] is the source's own monotonic second value. It is used for
-/// relative time windows, not for wall-clock display.
 class LivePilotTrackPoint {
   const LivePilotTrackPoint({
     required this.latitude,
     required this.longitude,
-    required this.seconds,
   });
 
   final double latitude;
   final double longitude;
-  final double seconds;
 }

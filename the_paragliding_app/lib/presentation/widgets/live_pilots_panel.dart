@@ -19,7 +19,7 @@ import '../../utils/live_pilot_utils.dart';
 import 'common/app_search_field.dart';
 import 'live_pilot_help_sheet.dart';
 import 'live_pilot_initial.dart';
-import 'live_pilot_marker.dart';
+import 'live_pilot_mark.dart';
 
 /// The narrow Live Pilots panel. It contains the live list, filter controls,
 /// and a compact search for adding SkyLines users.
@@ -784,29 +784,17 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(top: 1, right: 8),
-                        child: Container(
+                        child: LivePilotMark(
                           key: isSelected
                               ? ValueKey(
                                   'live_pilot_selected_mark_${row.skylineId}',
                                 )
                               : null,
-                          width: 36,
-                          height: 36,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(11),
-                            border: Border.all(
-                              color: isSelected
-                                  ? LivePilotMarker.accent
-                                  : Colors.transparent,
-                              width: 2.5,
-                            ),
-                          ),
-                          child: LivePilotInitial(
-                            initials: row.descriptor.initials,
-                            color: row.descriptor.statusColor,
-                            size: livePilotInitialPanelSize,
-                          ),
+                          initials: row.descriptor.initials,
+                          color: row.descriptor.statusColor,
+                          size: livePilotInitialPanelSize,
+                          selected: isSelected,
+                          outerSize: 36,
                         ),
                       ),
                       Expanded(

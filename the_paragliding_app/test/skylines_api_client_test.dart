@@ -178,10 +178,8 @@ void main() {
 
     final track = update.tracks[7]!;
     expect(track, hasLength(3));
-    expect(track.first.seconds, 1000);
     expect(track.first.latitude, closeTo(47.2, 0.00001));
     expect(track.first.longitude, closeTo(11.5, 0.00001));
-    expect(track.last.seconds, 1120);
     expect(update.missingUserIds, isEmpty);
   });
 

@@ -6,6 +6,7 @@ import '../../data/models/live_pilot_snapshot.dart';
 import '../../utils/live_pilot_descriptor.dart';
 import '../../utils/live_pilot_utils.dart';
 import 'live_pilot_initial.dart';
+import 'live_pilot_mark.dart';
 
 const double livePilotMarkerWidth = livePilotInitialMapSize + 8;
 const double livePilotMarkerHeight = livePilotInitialMapSize + 8;
@@ -28,7 +29,7 @@ class LivePilotMarker extends StatelessWidget {
   final ValueListenable<LatLng?>? mapCenter;
   final VoidCallback? onTap;
 
-  static const Color accent = Color(0xFF6D4DFF);
+  static const Color accent = livePilotAccent;
 
   @override
   Widget build(BuildContext context) {
@@ -66,23 +67,13 @@ class LivePilotMarker extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: SizedBox(
-          width: livePilotMarkerWidth,
-          height: livePilotMarkerHeight,
-          child: Container(
-            alignment: Alignment.center,
-            decoration: selected
-                ? BoxDecoration(
-                    border: Border.all(color: accent, width: 2.5),
-                    borderRadius: BorderRadius.circular(12),
-                  )
-                : null,
-            child: LivePilotInitial(
-              initials: descriptor.initials,
-              color: descriptor.statusColor,
-              size: livePilotInitialMapSize,
-            ),
-          ),
+        child: LivePilotMark(
+          initials: descriptor.initials,
+          color: descriptor.statusColor,
+          size: livePilotInitialMapSize,
+          selected: selected,
+          outerSize: livePilotMarkerWidth,
+          ringRadius: 12,
         ),
       ),
     );

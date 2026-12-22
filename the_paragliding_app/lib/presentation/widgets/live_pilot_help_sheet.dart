@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../utils/live_pilot_descriptor.dart';
 import 'live_pilot_initial.dart';
+import 'live_pilot_mark.dart';
 
 /// The phone-friendly help sheet for the Live Pilots panel and map.
 class LivePilotHelpSheet extends StatelessWidget {
@@ -68,7 +69,7 @@ class LivePilotHelpSheet extends StatelessWidget {
               bodyStyle: bodyStyle,
             ),
             _HelpSection(
-              leading: LivePilotInitial(
+              leading: LivePilotMark(
                 initials: 'GW',
                 color: LivePilotStatus.flying.color,
                 size: 20,
@@ -160,7 +161,7 @@ class _StatusHelpRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          LivePilotInitial(
+          LivePilotMark(
             initials: initials,
             color: status.color,
             size: livePilotInitialPanelSize,

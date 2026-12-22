@@ -12,7 +12,6 @@ import 'package:the_paragliding_app/utils/site_marker_utils.dart';
 LivePilotSnapshot _snapshot({
   Duration age = const Duration(seconds: 32),
   int delayMinutes = 0,
-  bool isFiltered = false,
   bool isLanded = false,
   double? speed = 38,
 }) {
@@ -20,7 +19,6 @@ LivePilotSnapshot _snapshot({
   return LivePilotSnapshot(
     pilotId: 7,
     displayName: 'Test Pilot',
-    isFiltered: isFiltered,
     isLanded: isLanded,
     skyLinesUserId: 7,
     now: now,
@@ -186,10 +184,4 @@ void main() {
     expect(livePilotInitialMapSize, SiteMarkerUtils.siteMarkerSize);
   });
 
-  testWidgets('filtered pilot snapshot marks its filter state', (tester) async {
-    final snapshot = _snapshot(isFiltered: true);
-    expect(snapshot.isFiltered, isTrue);
-    expect(snapshot.displayName, 'Test Pilot');
-    expect(snapshot.skyLinesId, '7');
-  });
 }
