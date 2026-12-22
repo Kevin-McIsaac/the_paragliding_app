@@ -14,7 +14,7 @@ import 'logging_service.dart';
 /// serialization, pacing and caching is [StationPageReader]'s job and is
 /// identical for every source.
 class StationPageConfig {
-  /// The human-facing station page, opened by the "View page" action.
+  /// The human-facing station page, opened by the "View More..." action.
   final String Function(String stationId) pageUrl;
 
   /// The endpoint the reading is parsed from. It differs from [pageUrl] when a
@@ -88,7 +88,7 @@ class StationPageReader {
   /// `@visibleForTesting` without warning on that forwarding.
   set httpClientForTest(http.Client client) => _client = client;
 
-  /// The page opened by the dialog's "View page" action.
+  /// The page opened by the dialog's "View More..." action.
   String pageUrl(String stationId) => config.pageUrl(stationId);
 
   /// The cached reading for [stationId], or null when missing or past its TTL.

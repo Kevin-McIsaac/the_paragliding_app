@@ -102,9 +102,14 @@ progressive behaviour: icon first, barb on the tap.
 2. The dialog opens immediately with the station identity.
 3. The reader fetches the parse URL and parses the reading.
 4. The barb and the reading appear; the marker behind updates.
-5. "View page" opens the station page in an in-app sheet on Android
-   (`flutter_inappwebview`), and in the external browser on desktop. An
-   "Open in browser" action is always present.
+5. "View More..." opens the station page in an in-app sheet on Android
+   (`flutter_inappwebview`), and in the external browser on desktop.
+
+Every provider supplies that page or a provider page. On-demand sources use
+`OnDemandStationReader.stationPageUrl`. The other sources use
+`WeatherStation.dataUrl`. AWC uses its decoded METAR page. NWS uses weather.gov.
+BOM uses the station's six-digit BOM station number in the accessible-observations
+URL.
 
 The parse and the popup use the same URL for WU (the dashboard page). Holfuy
 uses its widget URL to parse and its monitor page to display.

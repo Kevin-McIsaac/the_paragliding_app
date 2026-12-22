@@ -471,6 +471,7 @@ class NwsWeatherProvider implements WeatherStationProvider {
         elevation: elevation,
         windData: null, // Fetched separately
         observationType: WeatherStation.inferObservationType(stationId),
+        dataUrl: attributionUrl,
       );
     } catch (e) {
       LoggingService.error('Error parsing NWS station', e);
