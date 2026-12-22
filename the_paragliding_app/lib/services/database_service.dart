@@ -3,7 +3,10 @@ import 'dart:math';
 import 'package:sqflite/sqflite.dart';
 import '../data/datasources/database_helper.dart';
 import '../data/models/flight.dart';
+import '../data/models/live_pilot_position.dart';
+import '../data/models/pilot_source.dart';
 import '../data/models/site.dart';
+import '../data/models/tracked_pilot.dart';
 import '../data/models/wing.dart';
 import '../data/models/paragliding_site.dart';
 import 'logging_service.dart';
@@ -1546,5 +1549,201 @@ class DatabaseService {
       LoggingService.error('DatabaseService: Failed to get favorite sites', error, stackTrace);
       return [];
     }
+  }
+
+  // ========================================================================
+  // TRACKED PILOT OPERATIONS
+  // ========================================================================
+
+  /// All saved live pilots with their source ids and last known positions.
+  Future<List<TrackedPilot>> getTrackedPilots() async {
+    try {
+      final db = await _databaseHelper.database;
+      final pilotRows = await db.query(
+        'tracked_pilots',
+        orderBy: 'display_name COLLATE NOCASE',
+      );
+      final identifierRows = await db.query(
+        'tracked_pilot_identifiers',
+        orderBy: 'id',
+      );
+      final positionRows = await db.query('live_pilot_positions');
+
+      final identifiersByPilot = <int, List<PilotIdentifier>>{};
+      for (final row in identifierRows) {
+        final source = PilotSource.fromDbValue(row['source'] as String?);
+        if (source == null) continue;
+        final pilotId = row['pilot_id'] as int;
+        identifiersByPilot.putIfAbsent(pilotId, () => []).add(
+              PilotIdentifier(
+                source: source,
+                externalId: row['external_id'] as String,
+              ),
+            );
+      }
+
+      final positionsByPilot = <int, LivePilotPosition>{};
+      for (final row in positionRows) {
+        final position = _livePilotPositionFromRow(row);
+        if (position != null) positionsByPilot[position.pilotId] = position;
+      }
+
+      return pilotRows.map((row) {
+        final id = row['id'] as int;
+        return TrackedPilot(
+          id: id,
+          displayName: row['display_name'] as String,
+          identifiers: identifiersByPilot[id] ?? const [],
+          lastPosition: positionsByPilot[id],
+        );
+      }).toList();
+    } catch (error, stackTrace) {
+      LoggingService.error(
+          'DatabaseService: Failed to get tracked pilots', error, stackTrace);
+      rethrow;
+    }
+  }
+
+  /// Save one pilot and its first source id.
+  ///
+  /// Throws [DuplicateTrackedPilotException] when the source id is already
+  /// attached to a saved pilot.
+  Future<int> addTrackedPilot({
+    required String displayName,
+    required PilotSource source,
+    required String externalId,
+  }) async {
+    final db = await _databaseHelper.database;
+    try {
+      return await db.transaction((txn) async {
+        final existing = await txn.query(
+          'tracked_pilot_identifiers',
+          columns: ['pilot_id'],
+          where: 'source = ? AND external_id = ?',
+          whereArgs: [source.dbValue, externalId],
+          limit: 1,
+        );
+        if (existing.isNotEmpty) {
+          throw const DuplicateTrackedPilotException(
+              'That pilot is already in the filter.');
+        }
+
+        final now = DateTime.now().toUtc().toIso8601String();
+        final pilotId = await txn.insert('tracked_pilots', {
+          'display_name': displayName,
+          'created_at': now,
+          'updated_at': now,
+        });
+        await txn.insert('tracked_pilot_identifiers', {
+          'pilot_id': pilotId,
+          'source': source.dbValue,
+          'external_id': externalId,
+          'created_at': now,
+        });
+        return pilotId;
+      });
+    } on DuplicateTrackedPilotException {
+      rethrow;
+    } catch (error, stackTrace) {
+      LoggingService.error(
+          'DatabaseService: Failed to add tracked pilot', error, stackTrace);
+      rethrow;
+    }
+  }
+
+  /// Remove every filter entry, its source ids, and its saved positions.
+  Future<void> clearTrackedPilots() async {
+    final db = await _databaseHelper.database;
+    try {
+      await db.transaction((txn) async {
+        await txn.delete('live_pilot_positions');
+        await txn.delete('tracked_pilot_identifiers');
+        await txn.delete('tracked_pilots');
+      });
+    } catch (error, stackTrace) {
+      LoggingService.error(
+          'DatabaseService: Failed to clear tracked pilots', error, stackTrace);
+      rethrow;
+    }
+  }
+
+  /// Remove a saved pilot, its source ids, and its last position.
+  Future<void> removeTrackedPilot(int pilotId) async {
+    final db = await _databaseHelper.database;
+    try {
+      await db.transaction((txn) async {
+        await txn.delete(
+          'live_pilot_positions',
+          where: 'pilot_id = ?',
+          whereArgs: [pilotId],
+        );
+        await txn.delete(
+          'tracked_pilot_identifiers',
+          where: 'pilot_id = ?',
+          whereArgs: [pilotId],
+        );
+        await txn.delete(
+          'tracked_pilots',
+          where: 'id = ?',
+          whereArgs: [pilotId],
+        );
+      });
+    } catch (error, stackTrace) {
+      LoggingService.error(
+          'DatabaseService: Failed to remove tracked pilot', error, stackTrace);
+      rethrow;
+    }
+  }
+
+  /// Store the latest position that the app resolved for a saved pilot.
+  Future<void> saveLivePilotPosition(LivePilotPosition position) async {
+    try {
+      final db = await _databaseHelper.database;
+      await db.insert(
+        'live_pilot_positions',
+        _livePilotPositionToRow(position),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (error, stackTrace) {
+      LoggingService.error(
+          'DatabaseService: Failed to save live pilot position', error, stackTrace);
+      rethrow;
+    }
+  }
+
+  Map<String, Object?> _livePilotPositionToRow(LivePilotPosition position) {
+    return {
+      'pilot_id': position.pilotId,
+      'source': position.source.dbValue,
+      'source_id': position.sourceId,
+      'latitude': position.latitude,
+      'longitude': position.longitude,
+      'altitude_m': position.altitudeMeters,
+      'groundspeed_kmh': position.groundspeedKmh,
+      'heading_deg': position.headingDegrees,
+      'reported_at': position.reportedAt.toUtc().toIso8601String(),
+      'saved_at': position.savedAt.toUtc().toIso8601String(),
+      'tracking_delay_minutes': position.trackingDelayMinutes,
+    };
+  }
+
+  LivePilotPosition? _livePilotPositionFromRow(Map<String, Object?> row) {
+    final source = PilotSource.fromDbValue(row['source'] as String?);
+    final reportedAt = DateTime.tryParse(row['reported_at'] as String? ?? '');
+    final savedAt = DateTime.tryParse(row['saved_at'] as String? ?? '');
+    if (source == null || reportedAt == null || savedAt == null) return null;
+    return LivePilotPosition(
+      pilotId: row['pilot_id'] as int,
+      source: source,
+      sourceId: row['source_id'] as String,
+      latitude: (row['latitude'] as num).toDouble(),
+      longitude: (row['longitude'] as num).toDouble(),
+      altitudeMeters: (row['altitude_m'] as num?)?.toDouble(),
+      groundspeedKmh: (row['groundspeed_kmh'] as num?)?.toDouble(),
+      headingDegrees: (row['heading_deg'] as num?)?.toDouble(),
+      reportedAt: reportedAt,
+      savedAt: savedAt,
+      trackingDelayMinutes: (row['tracking_delay_minutes'] as int?) ?? 0,
+    );
   }
 }

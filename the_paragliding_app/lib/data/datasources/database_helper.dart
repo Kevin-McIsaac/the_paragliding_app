@@ -27,7 +27,7 @@ import '../../utils/catalog_ref.dart';
 class DatabaseHelper {
   static const _databaseName = "FlightLog.db";
   /// Current schema version - tests assert against this rather than a literal
-  static const databaseVersion = 5; // v5: catalog_site_id -> catalog_ref (stable text key)
+  static const databaseVersion = 6; // v6: live pilot watch list and last positions
 
   // Singleton pattern
   DatabaseHelper._privateConstructor();
@@ -197,6 +197,9 @@ class DatabaseHelper {
       )
     ''');
 
+    // Add the live-pilot watch list tables (v6).
+    await createLivePilotTables(db);
+
     // Initialize country codes
     await _initializeCountryCodes(db);
 
@@ -204,6 +207,53 @@ class DatabaseHelper {
     await _createIndexes(db);
   }
   
+  /// Create the live-pilot watch list and last-position tables.
+  ///
+  /// Shared by fresh installs and the v5 -> v6 upgrade. The statements use
+  /// IF NOT EXISTS so the upgrade can re-enter safely.
+  @visibleForTesting
+  Future<void> createLivePilotTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS tracked_pilots (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        display_name TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS tracked_pilot_identifiers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pilot_id INTEGER NOT NULL,
+        source TEXT NOT NULL,
+        external_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE(source, external_id),
+        FOREIGN KEY (pilot_id) REFERENCES tracked_pilots (id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS live_pilot_positions (
+        pilot_id INTEGER PRIMARY KEY,
+        source TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL,
+        altitude_m REAL,
+        groundspeed_kmh REAL,
+        heading_deg REAL,
+        reported_at TEXT NOT NULL,
+        saved_at TEXT NOT NULL,
+        tracking_delay_minutes INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY (pilot_id) REFERENCES tracked_pilots (id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_tracked_pilot_identifiers_pilot_id '
+      'ON tracked_pilot_identifiers(pilot_id)',
+    );
+  }
+
   /// Create database indexes for optimal query performance
   Future<void> _createIndexes(Database db) async {
     LoggingService.database('INDEX', 'Creating essential indexes');
@@ -527,6 +577,13 @@ class DatabaseHelper {
 
         LoggingService.database(
             'MIGRATE', 'Converted $converted site link(s) to a stable catalogue ref');
+      }
+
+      // Migration from v5 to v6: add the live-pilot watch list and positions.
+      if (oldVersion < 6) {
+        LoggingService.database(
+            'MIGRATE', 'Applying migration v5 -> v6: adding live pilot tables');
+        await createLivePilotTables(db);
       }
 
       LoggingService.database('MIGRATE', 'Database migration completed successfully');

@@ -82,9 +82,12 @@ class MapSettingsMenu extends StatelessWidget {
                 color: Theme.of(context).colorScheme.primary,
               ),
               const SizedBox(width: 8),
-              const Text(
-                'Change Map Provider',
-                style: TextStyle(fontWeight: FontWeight.w600),
+              const Expanded(
+                child: Text(
+                  'Change Map Provider',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
               ),
             ],
           ),
@@ -140,10 +143,13 @@ class MapSettingsMenu extends StatelessWidget {
                 color: refreshDisabled ? Colors.grey : null,
               ),
               const SizedBox(width: 8),
-              Text(
-                'Refresh All',
-                style: TextStyle(
-                  color: refreshDisabled ? Colors.grey : null,
+              Expanded(
+                child: Text(
+                  'Refresh All',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: refreshDisabled ? Colors.grey : null,
+                  ),
                 ),
               ),
             ],
@@ -156,7 +162,12 @@ class MapSettingsMenu extends StatelessWidget {
             children: [
               Icon(Icons.filter_list),
               SizedBox(width: 8),
-              Text('Map Filters'),
+              Expanded(
+                child: Text(
+                  'Map Filters',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
         ),
