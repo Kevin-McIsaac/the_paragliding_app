@@ -112,7 +112,8 @@ class NearbySitesScreen extends StatefulWidget {
 /// // ...
 /// await key.currentState?.refreshData();
 /// ```
-class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindingObserver {
+class NearbySitesScreenState extends State<NearbySitesScreen>
+    with WidgetsBindingObserver {
   final LocationService _locationService = LocationService.instance;
   final MapController _mapController = MapController();
   final GlobalKey<State<NearbySitesMap>> _mapKey = GlobalKey();
@@ -136,8 +137,10 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   LatLng? _mapCenterPosition;
   bool _mapReady = false; // Track if map is initialized
   double _currentZoom = 10.0; // Current zoom level (updated reactively)
-  int _airspaceDataVersion = 0; // Increment to trigger airspace reload without full widget recreation
-  int _sitesDataVersion = 0; // Increment to trigger sites reload when site data changes (e.g., deletion)
+  int _airspaceDataVersion =
+      0; // Increment to trigger airspace reload without full widget recreation
+  int _sitesDataVersion =
+      0; // Increment to trigger sites reload when site data changes (e.g., deletion)
 
   // Preference keys for filter states
   static const String _sitesEnabledKey = 'nearby_sites_sites_enabled';
@@ -146,8 +149,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   // its own copy defaulting to true while the service defaulted to false, which
   // showed a ticked box over an empty map.
   static const String _forecastEnabledKey = 'nearby_sites_forecast_enabled';
-  static const String _weatherStationsEnabledKey = 'nearby_sites_weather_stations_enabled';
-  static const double _livePilotsPanelWidth = 276;
+  static const String _weatherStationsEnabledKey =
+      'nearby_sites_weather_stations_enabled';
+  static const double _livePilotsPanelWidth = 200;
 
   // Bounds-based loading state using MapBoundsManager
   LatLngBounds? _currentBounds;
@@ -168,18 +172,26 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   bool _sitesEnabled = true; // Controls site loading and display
   bool _airspaceEnabled = true; // Controls airspace loading and display
   bool _forecastEnabled = true; // Controls wind forecast fetching and display
-  bool _weatherStationsEnabled = true; // Controls weather station loading and display (default: enabled)
+  bool _weatherStationsEnabled =
+      true; // Controls weather station loading and display (default: enabled)
   bool _metarEnabled = true; // METAR provider enabled (default: true)
-  bool _nwsEnabled = true; // NWS provider enabled (default: true, free/no API key)
-  bool _openWindMapEnabled = true; // OpenWindMap provider enabled (default: true, free/no API key)
+  bool _nwsEnabled =
+      true; // NWS provider enabled (default: true, free/no API key)
+  bool _openWindMapEnabled =
+      true; // OpenWindMap provider enabled (default: true, free/no API key)
   bool _ffvlEnabled = true; // FFVL provider enabled (default: true)
-  bool _bomEnabled = true; // BOM provider enabled (default: true, free/no API key)
-  bool _wundergroundPwsEnabled = true; // WU PWS provider enabled (default: true, has API key)
-  bool _holfuyEnabled = true; // Holfuy provider enabled (default: true, no API key; wind loads on tap)
-  bool _hasActiveFilters = false; // Cached value to avoid FutureBuilder rebuilds
+  bool _bomEnabled =
+      true; // BOM provider enabled (default: true, free/no API key)
+  bool _wundergroundPwsEnabled =
+      true; // WU PWS provider enabled (default: true, has API key)
+  bool _holfuyEnabled =
+      true; // Holfuy provider enabled (default: true, no API key; wind loads on tap)
+  bool _hasActiveFilters =
+      false; // Cached value to avoid FutureBuilder rebuilds
   double _maxAltitudeFt = 10000.0; // Default altitude filter
   bool _airspaceClippingEnabled = true; // Default clipping enabled
-  Map<IcaoClass, bool> _excludedIcaoClasses = {}; // Current ICAO class filter state
+  Map<IcaoClass, bool> _excludedIcaoClasses =
+      {}; // Current ICAO class filter state
   final OpenAipService _openAipService = OpenAipService.instance;
 
   // Wind forecast state
@@ -188,6 +200,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     final now = DateTime.now();
     return DateTime(now.year, now.month, now.day, now.hour);
   }
+
   final Map<String, WindData> _siteWindData = {};
   final Map<String, FlyabilityStatus> _siteFlyabilityStatus = {};
   double _maxWindSpeed = 25.0;
@@ -199,13 +212,17 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   List<WeatherStation> _weatherStations = [];
   final Map<String, WindData> _stationWindData = {};
   final Map<WeatherStationSource, LoadingItemState> _providerStates = {};
-  final Set<WeatherStationSource> _providersActuallyLoading = {}; // Track providers making API calls
-  final Map<WeatherStationSource, Timer> _providerDismissTimers = {}; // Auto-dismiss timers for provider states
-  final WeatherStationService _weatherStationService = WeatherStationService.instance;
+  final Set<WeatherStationSource> _providersActuallyLoading =
+      {}; // Track providers making API calls
+  final Map<WeatherStationSource, Timer> _providerDismissTimers =
+      {}; // Auto-dismiss timers for provider states
+  final WeatherStationService _weatherStationService =
+      WeatherStationService.instance;
   Timer? _stationFetchDebounce;
 
   // Wind forecast state
-  bool _forecastActuallyCallingApi = false; // Track if forecast API is being called
+  bool _forecastActuallyCallingApi =
+      false; // Track if forecast API is being called
   bool _forecastHasError = false; // Track if forecast API call failed
 
   // Live pilot overlay state
@@ -248,7 +265,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     final currentPosition = _mapController.camera.center;
     final currentZoom = _mapController.camera.zoom;
 
-    LoggingService.info('[REFRESH] Starting refresh | position=$currentPosition | zoom=$currentZoom');
+    LoggingService.info(
+      '[REFRESH] Starting refresh | position=$currentPosition | zoom=$currentZoom',
+    );
 
     // Clear the cache to force fresh data load
     MapBoundsManager.instance.clearCache('nearby_sites');
@@ -265,7 +284,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _currentBounds != null) {
           final newPosition = _mapController.camera.center;
-          LoggingService.info('[REFRESH] Post-rebuild | old_position=$currentPosition | new_position=$newPosition | position_preserved=${currentPosition.latitude == newPosition.latitude && currentPosition.longitude == newPosition.longitude}');
+          LoggingService.info(
+            '[REFRESH] Post-rebuild | old_position=$currentPosition | new_position=$newPosition | position_preserved=${currentPosition.latitude == newPosition.latitude && currentPosition.longitude == newPosition.longitude}',
+          );
           _onBoundsChanged(_currentBounds!);
         }
       });
@@ -277,7 +298,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   /// This replaces _handleSiteDataChanged() and _handleSitesVersionChanged() with
   /// a single method that handles all site reload scenarios consistently.
   void _handleSiteDataChanged() {
-    LoggingService.info('[SITE_DATA] Site data changed, clearing cache and incrementing version | old_version=$_sitesDataVersion');
+    LoggingService.info(
+      '[SITE_DATA] Site data changed, clearing cache and incrementing version | old_version=$_sitesDataVersion',
+    );
 
     // Clear the cache to force fresh data load
     MapBoundsManager.instance.clearCache('nearby_sites');
@@ -321,7 +344,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     final currentWindKeys = result.sites
         .map((site) => SiteUtils.createSiteKey(site.latitude, site.longitude))
         .toSet();
-    _siteFlyabilityStatus.removeWhere((key, value) => !currentSiteKeys.contains(key));
+    _siteFlyabilityStatus.removeWhere(
+      (key, value) => !currentSiteKeys.contains(key),
+    );
     _siteWindData.removeWhere((key, value) => !currentWindKeys.contains(key));
 
     _updateDisplayedSites();
@@ -334,8 +359,11 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    MapBoundsManager.instance.cancelDebounce('nearby_sites'); // Clean up any pending debounce
-    _locationNotificationTimer?.cancel(); // Clean up location notification timer
+    MapBoundsManager.instance.cancelDebounce(
+      'nearby_sites',
+    ); // Clean up any pending debounce
+    _locationNotificationTimer
+        ?.cancel(); // Clean up location notification timer
     _windFetchDebounce?.cancel(); // Clean up wind fetch debounce timer
     _stationFetchDebounce?.cancel(); // Clean up station fetch debounce timer
     for (var timer in _providerDismissTimers.values) {
@@ -353,14 +381,14 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    _livePilotController.setForeground(
-      state == AppLifecycleState.resumed,
-    );
+    _livePilotController.setForeground(state == AppLifecycleState.resumed);
     if (state == AppLifecycleState.resumed) {
       // Check if any cached forecasts are stale
       final stats = WeatherService.instance.getCacheStats();
       if (stats['stale_forecasts'] > 0) {
-        LoggingService.info('[LIFECYCLE] App resumed with ${stats['stale_forecasts']} stale forecasts, refreshing...');
+        LoggingService.info(
+          '[LIFECYCLE] App resumed with ${stats['stale_forecasts']} stale forecasts, refreshing...',
+        );
         _fetchWindDataForSites(); // Reload wind data for sites
       }
     }
@@ -453,18 +481,43 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       // checkbox read "on" while the map never drew any airspace.
       final airspaceEnabled = await _openAipService.isAirspaceEnabled();
       final forecastEnabled = prefs.getBool(_forecastEnabledKey) ?? true;
-      final weatherStationsEnabled = prefs.getBool(_weatherStationsEnabledKey) ?? true;
-      final metarEnabled = prefs.getBool('weather_provider_${WeatherStationSource.awcMetar.name}_enabled') ?? true;
-      final nwsEnabled = prefs.getBool('weather_provider_${WeatherStationSource.nws.name}_enabled') ?? true;
-      final openWindMapEnabled = WeatherStationService.isProviderEnabledFromPrefs(
-        prefs,
-        WeatherStationSource.openWindMap,
-      );
-      final ffvlEnabled = prefs.getBool('weather_provider_${WeatherStationSource.ffvl.name}_enabled') ?? true;
-      final bomEnabled = prefs.getBool('weather_provider_${WeatherStationSource.bom.name}_enabled') ?? true;
+      final weatherStationsEnabled =
+          prefs.getBool(_weatherStationsEnabledKey) ?? true;
+      final metarEnabled =
+          prefs.getBool(
+            'weather_provider_${WeatherStationSource.awcMetar.name}_enabled',
+          ) ??
+          true;
+      final nwsEnabled =
+          prefs.getBool(
+            'weather_provider_${WeatherStationSource.nws.name}_enabled',
+          ) ??
+          true;
+      final openWindMapEnabled =
+          WeatherStationService.isProviderEnabledFromPrefs(
+            prefs,
+            WeatherStationSource.openWindMap,
+          );
+      final ffvlEnabled =
+          prefs.getBool(
+            'weather_provider_${WeatherStationSource.ffvl.name}_enabled',
+          ) ??
+          true;
+      final bomEnabled =
+          prefs.getBool(
+            'weather_provider_${WeatherStationSource.bom.name}_enabled',
+          ) ??
+          true;
       final wundergroundPwsEnabled =
-          prefs.getBool('weather_provider_${WeatherStationSource.weatherUndergroundPws.name}_enabled') ?? true;
-      final holfuyEnabled = prefs.getBool('weather_provider_${WeatherStationSource.holfuy.name}_enabled') ?? true;
+          prefs.getBool(
+            'weather_provider_${WeatherStationSource.weatherUndergroundPws.name}_enabled',
+          ) ??
+          true;
+      final holfuyEnabled =
+          prefs.getBool(
+            'weather_provider_${WeatherStationSource.holfuy.name}_enabled',
+          ) ??
+          true;
 
       if (mounted) {
         setState(() {
@@ -495,7 +548,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('SkyLines is unavailable. Showing the last known positions.'),
+        content: Text(
+          'SkyLines is unavailable. Showing the last known positions.',
+        ),
       ),
     );
   }
@@ -617,13 +672,20 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     _windFetchDebounce?.cancel();
 
     // Only fetch wind data if zoom level is high enough (≥10)
-    final currentZoom = MapConstants.roundZoomForDisplay(_mapController.camera.zoom);
+    final currentZoom = MapConstants.roundZoomForDisplay(
+      _mapController.camera.zoom,
+    );
     if (currentZoom < MapConstants.minForecastZoom) {
-      LoggingService.info('Skipping wind fetch: zoom level $currentZoom < ${MapConstants.minForecastZoom}');
+      LoggingService.info(
+        'Skipping wind fetch: zoom level $currentZoom < ${MapConstants.minForecastZoom}',
+      );
       // Mark sites as unknown if they don't have wind data
       setState(() {
         for (final site in _displayedSites) {
-          final windKey = SiteUtils.createSiteKey(site.latitude, site.longitude);
+          final windKey = SiteUtils.createSiteKey(
+            site.latitude,
+            site.longitude,
+          );
           if (!_siteWindData.containsKey(windKey)) {
             _siteFlyabilityStatus[site.siteKey] = FlyabilityStatus.unknown;
           }
@@ -632,7 +694,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       return;
     }
 
-    LoggingService.info('Wind fetch triggered at zoom $currentZoom, starting debounce timer');
+    LoggingService.info(
+      'Wind fetch triggered at zoom $currentZoom, starting debounce timer',
+    );
 
     // Debounce wind fetches to avoid rapid API calls on map movement
     _windFetchDebounce = Timer(const Duration(milliseconds: 300), () async {
@@ -642,7 +706,10 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
         // Don't add LoadingOperation.wind yet - wait until we know if API will be called
         // Mark all sites as loading
         for (final site in _displayedSites) {
-          final windKey = SiteUtils.createSiteKey(site.latitude, site.longitude);
+          final windKey = SiteUtils.createSiteKey(
+            site.latitude,
+            site.longitude,
+          );
           if (!_siteWindData.containsKey(windKey)) {
             _siteFlyabilityStatus[site.siteKey] = FlyabilityStatus.loading;
           }
@@ -678,7 +745,8 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
             setState(() {
               _activeLoadingOperations.add(LoadingOperation.wind);
               _forecastActuallyCallingApi = true;
-              _forecastHasError = false; // Reset error state when starting new call
+              _forecastHasError =
+                  false; // Reset error state when starting new call
             });
           },
         );
@@ -714,7 +782,10 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
             _forecastHasError = true; // Mark as error for red cross display
             // Mark failed sites as unknown
             for (final site in _displayedSites) {
-              final windKey = SiteUtils.createSiteKey(site.latitude, site.longitude);
+              final windKey = SiteUtils.createSiteKey(
+                site.latitude,
+                site.longitude,
+              );
               if (!_siteWindData.containsKey(windKey)) {
                 _siteFlyabilityStatus[site.siteKey] = FlyabilityStatus.unknown;
               }
@@ -821,10 +892,10 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   /// Surface a provider failure the user can act on. A throttled shared key is
   /// an account-level state, not a transient network blip, so one notice is
   /// enough - the provider itself stops calling for its cooldown.
-  void _showWeatherProviderNotice(
-      WeatherStationSource source, String message) {
+  void _showWeatherProviderNotice(WeatherStationSource source, String message) {
     final now = DateTime.now();
-    final recent = _lastProviderNoticeAt != null &&
+    final recent =
+        _lastProviderNoticeAt != null &&
         now.difference(_lastProviderNoticeAt!) < _providerNoticeRepeatWindow;
     if (_lastProviderNotice == message && recent) return;
     _lastProviderNotice = message;
@@ -835,10 +906,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     });
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 6),
-      ));
+      ..showSnackBar(
+        SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
+      );
   }
 
   Future<void> _fetchWeatherStations() async {
@@ -857,13 +927,19 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     _stationFetchDebounce?.cancel();
 
     // Only fetch weather stations if zoom level is high enough (≥10)
-    final currentZoom = MapConstants.roundZoomForDisplay(_mapController.camera.zoom);
+    final currentZoom = MapConstants.roundZoomForDisplay(
+      _mapController.camera.zoom,
+    );
     if (currentZoom < MapConstants.minForecastZoom) {
-      LoggingService.info('Skipping station fetch: zoom level $currentZoom < ${MapConstants.minForecastZoom} (keeping cached stations)');
-      return;  // Skip fetch but preserve existing cached stations
+      LoggingService.info(
+        'Skipping station fetch: zoom level $currentZoom < ${MapConstants.minForecastZoom} (keeping cached stations)',
+      );
+      return; // Skip fetch but preserve existing cached stations
     }
 
-    LoggingService.info('Station fetch triggered at zoom $currentZoom, starting debounce timer');
+    LoggingService.info(
+      'Station fetch triggered at zoom $currentZoom, starting debounce timer',
+    );
 
     // Debounce station fetches to avoid rapid API calls on map movement
     // 600ms allows typical API requests (400-500ms) to complete before new request
@@ -873,7 +949,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       setState(() {
         _activeLoadingOperations.add(LoadingOperation.weatherStations);
         _providerStates.clear();
-        _providersActuallyLoading.clear();  // Clear previous providers
+        _providersActuallyLoading.clear(); // Clear previous providers
       });
 
       try {
@@ -903,119 +979,134 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
             if (!mounted) return;
             _showWeatherProviderNotice(source, message);
           },
-          onProgress: ({
-            required source,
-            required displayName,
-            required success,
-            required stationCount,
-            required stations,
-            bool passComplete = false,
-          }) async {
-            if (mounted) {
-              // Check if this provider is already in the loading set
-              final isAlreadyLoading = _providersActuallyLoading.contains(source);
+          onProgress:
+              ({
+                required source,
+                required displayName,
+                required success,
+                required stationCount,
+                required stations,
+                bool passComplete = false,
+              }) async {
+                if (mounted) {
+                  // Check if this provider is already in the loading set
+                  final isAlreadyLoading = _providersActuallyLoading.contains(
+                    source,
+                  );
 
-              // See classifyProviderEvent: a terminal event is resolved before
-              // the "no stations yet means a fresh start" rule, or a queued
-              // background pass's final push is mistaken for a new start and
-              // leaves the provider loading forever.
-              final event = NearbySitesScreenState.classifyProviderEvent(
-                isAlreadyLoading: isAlreadyLoading,
-                hasVisibleState: _providerStates.containsKey(source),
-                success: success,
-                stationCount: stationCount,
-                passComplete: passComplete,
-              );
+                  // See classifyProviderEvent: a terminal event is resolved before
+                  // the "no stations yet means a fresh start" rule, or a queued
+                  // background pass's final push is mistaken for a new start and
+                  // leaves the provider loading forever.
+                  final event = NearbySitesScreenState.classifyProviderEvent(
+                    isAlreadyLoading: isAlreadyLoading,
+                    hasVisibleState: _providerStates.containsKey(source),
+                    success: success,
+                    stationCount: stationCount,
+                    passComplete: passComplete,
+                  );
 
-              if (event == ProviderProgressEvent.start) {
-                // Provider is starting an API call
-                LoggingService.structured('PROVIDER_API_START', {
-                  'provider': displayName,
-                  'source': source.name,
-                });
-                setState(() {
-                  _providersActuallyLoading.add(source);
-                  _providerStates[source] = LoadingItemState.loading;
-                });
-              }
-              // Terminal event for a provider: completion of a blocking fetch
-              // or the final push of a background pass.
-              else if (event == ProviderProgressEvent.complete) {
-                LoggingService.structured('PROVIDER_API_COMPLETE', {
-                  'provider': displayName,
-                  'success': success,
-                  'station_count': stationCount,
-                });
-                setState(() {
-                  // Set completion state (green check or red error icon)
-                  _providerStates[source] = success
-                      ? LoadingItemState.completed
-                      : LoadingItemState.error;
+                  if (event == ProviderProgressEvent.start) {
+                    // Provider is starting an API call
+                    LoggingService.structured('PROVIDER_API_START', {
+                      'provider': displayName,
+                      'source': source.name,
+                    });
+                    setState(() {
+                      _providersActuallyLoading.add(source);
+                      _providerStates[source] = LoadingItemState.loading;
+                    });
+                  }
+                  // Terminal event for a provider: completion of a blocking fetch
+                  // or the final push of a background pass.
+                  else if (event == ProviderProgressEvent.complete) {
+                    LoggingService.structured('PROVIDER_API_COMPLETE', {
+                      'provider': displayName,
+                      'success': success,
+                      'station_count': stationCount,
+                    });
+                    setState(() {
+                      // Set completion state (green check or red error icon)
+                      _providerStates[source] = success
+                          ? LoadingItemState.completed
+                          : LoadingItemState.error;
 
-                  // Cancel any existing dismiss timer for this provider
-                  _providerDismissTimers[source]?.cancel();
+                      // Cancel any existing dismiss timer for this provider
+                      _providerDismissTimers[source]?.cancel();
 
-                  // Auto-dismiss after 2 seconds (both success and error)
-                  _providerDismissTimers[source] = Timer(const Duration(seconds: 2), () {
+                      // Auto-dismiss after 2 seconds (both success and error)
+                      _providerDismissTimers[source] = Timer(
+                        const Duration(seconds: 2),
+                        () {
+                          if (mounted) {
+                            setState(() {
+                              _providersActuallyLoading.remove(source);
+                              _providerStates.remove(source);
+                              _providerDismissTimers.remove(source);
+                            });
+                          }
+                        },
+                      );
+                    });
+                  }
+                  // Handle non-loading providers that return data immediately (cache hit)
+                  else if (event == ProviderProgressEvent.cacheHit) {
+                    LoggingService.structured('PROVIDER_CACHE_HIT', {
+                      'provider': displayName,
+                      'station_count': stationCount,
+                    });
+                    // Don't show in overlay - this was a cache hit
+                  }
+
+                  // Merge this provider's update in. Intermediate pushes carry only
+                  // the stations whose state changed; the terminal one carries the
+                  // provider's full list for the viewport.
+                  if (stations.isNotEmpty) {
+                    // Four of five providers embed wind data in the station itself
+                    // and their fetchWeatherData is just a local map - only go
+                    // through the service (a real network path for NWS) when some
+                    // station lacks embedded data
+                    final needsFetch = stations.any((s) => s.windData == null);
+                    final weatherData = needsFetch
+                        ? await _weatherStationService.getWeatherForStations(
+                            stations,
+                          )
+                        : {for (final s in stations) s.key: s.windData!};
+
                     if (mounted) {
                       setState(() {
-                        _providersActuallyLoading.remove(source);
-                        _providerStates.remove(source);
-                        _providerDismissTimers.remove(source);
+                        _weatherStations =
+                            NearbySitesScreenState.applyStationUpdate(
+                              _weatherStations,
+                              source,
+                              stations,
+                              replaceSource: passComplete,
+                            );
+                        // Upsert, never clear: a delta only covers its own source,
+                        // so clearing here would drop every other provider's wind.
+                        _stationWindData.addAll(weatherData);
+                        if (passComplete) {
+                          // A terminal update defines the live set, so drop wind
+                          // for stations that have left the viewport.
+                          final live = {
+                            for (final s in _weatherStations) s.key,
+                          };
+                          _stationWindData.removeWhere(
+                            (k, _) => !live.contains(k),
+                          );
+                        }
                       });
+
+                      // Debug: fires once per provider, on top of the final
+                      // STATION_FETCH_SUCCESS - not worth an info line each time
+                      LoggingService.debug(
+                        'STATION_PROGRESSIVE_UPDATE ${source.name}: '
+                        '${stations.length} stations, ${weatherData.length} with data',
+                      );
                     }
-                  });
-                });
-              }
-              // Handle non-loading providers that return data immediately (cache hit)
-              else if (event == ProviderProgressEvent.cacheHit) {
-                LoggingService.structured('PROVIDER_CACHE_HIT', {
-                  'provider': displayName,
-                  'station_count': stationCount,
-                });
-                // Don't show in overlay - this was a cache hit
-              }
-
-              // Merge this provider's update in. Intermediate pushes carry only
-              // the stations whose state changed; the terminal one carries the
-              // provider's full list for the viewport.
-              if (stations.isNotEmpty) {
-                // Four of five providers embed wind data in the station itself
-                // and their fetchWeatherData is just a local map - only go
-                // through the service (a real network path for NWS) when some
-                // station lacks embedded data
-                final needsFetch = stations.any((s) => s.windData == null);
-                final weatherData = needsFetch
-                    ? await _weatherStationService.getWeatherForStations(stations)
-                    : {for (final s in stations) s.key: s.windData!};
-
-                if (mounted) {
-                  setState(() {
-                    _weatherStations = NearbySitesScreenState.applyStationUpdate(
-                      _weatherStations,
-                      source,
-                      stations,
-                      replaceSource: passComplete,
-                    );
-                    // Upsert, never clear: a delta only covers its own source,
-                    // so clearing here would drop every other provider's wind.
-                    _stationWindData.addAll(weatherData);
-                    if (passComplete) {
-                      // A terminal update defines the live set, so drop wind
-                      // for stations that have left the viewport.
-                      final live = {for (final s in _weatherStations) s.key};
-                      _stationWindData.removeWhere((k, _) => !live.contains(k));
-                    }
-                  });
-
-                  // Debug: fires once per provider, on top of the final
-                  // STATION_FETCH_SUCCESS - not worth an info line each time
-                  LoggingService.debug('STATION_PROGRESSIVE_UPDATE ${source.name}: '
-                      '${stations.length} stations, ${weatherData.length} with data');
+                  }
                 }
-              }
-            }
-          },
+              },
         );
 
         LoggingService.structured('STATION_FETCH_RECEIVED', {
@@ -1135,7 +1226,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       for (var j = 0; j < favorites.length; j++) {
         final launch = favorites[j];
         if (isLanding(launch)) continue;
-        if (!CatalogRef.tokensOf(launch.siteGroup).any(tokens.contains)) continue;
+        if (!CatalogRef.tokensOf(launch.siteGroup).any(tokens.contains)) {
+          continue;
+        }
 
         final distance = landing.distanceTo(launch.latitude, launch.longitude);
         if (nearest == null || distance < nearest) {
@@ -1157,9 +1250,13 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
 
       final children = nested[i];
       if (children == null) continue;
-      children.sort((a, b) => a
-          .distanceTo(favorites[i].latitude, favorites[i].longitude)
-          .compareTo(b.distanceTo(favorites[i].latitude, favorites[i].longitude)));
+      children.sort(
+        (a, b) => a
+            .distanceTo(favorites[i].latitude, favorites[i].longitude)
+            .compareTo(
+              b.distanceTo(favorites[i].latitude, favorites[i].longitude),
+            ),
+      );
       rows.addAll(children.map((site) => FavoriteRow(site, isNested: true)));
     }
 
@@ -1180,7 +1277,8 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       // launches-only default - see getFavoriteSites.
       final pgeFavorites = await PgeSitesDatabaseService.instance
           .getFavoriteSites(
-              siteTypes: PgeSitesDatabaseService.launchesAndLandings);
+            siteTypes: PgeSitesDatabaseService.launchesAndLandings,
+          );
 
       // Deduplicate: Remove local favorites that have catalog_ref matching a PGE favorite
       // This ensures we don't show duplicate sites when one exists in both databases
@@ -1195,7 +1293,10 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       }).toList();
 
       // Combine PGE favorites with deduplicated local favorites
-      final sites = <ParaglidingSite>[...pgeFavorites, ...deduplicatedLocalFavorites];
+      final sites = <ParaglidingSite>[
+        ...pgeFavorites,
+        ...deduplicatedLocalFavorites,
+      ];
 
       LoggingService.action('NearbySites', 'favorites_menu_opened', {
         'local_favorites': localFavorites.length,
@@ -1286,10 +1387,11 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
         // Missing if: no wind data OR status is unknown/loading OR no status at all
         final hasWindData = _siteWindData.containsKey(windKey);
         final status = _siteFlyabilityStatus[siteKey];
-        final isMissing = !hasWindData ||
-               status == FlyabilityStatus.unknown ||
-               status == FlyabilityStatus.loading ||
-               !_siteFlyabilityStatus.containsKey(siteKey);
+        final isMissing =
+            !hasWindData ||
+            status == FlyabilityStatus.unknown ||
+            status == FlyabilityStatus.loading ||
+            !_siteFlyabilityStatus.containsKey(siteKey);
 
         // Collect statistics
         if (isMissing) {
@@ -1324,7 +1426,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
 
     // Log consolidated summary
     if (includeUnknownStatus && total > 0) {
-      LoggingService.info('Wind check complete: $total sites | flyable=$flyable, caution=$caution, notFlyable=$notFlyable, loading=$loading, unknown=$unknown, missing=$missing');
+      LoggingService.info(
+        'Wind check complete: $total sites | flyable=$flyable, caution=$caution, notFlyable=$notFlyable, loading=$loading, unknown=$unknown, missing=$missing',
+      );
     }
 
     return hasMissing;
@@ -1548,7 +1652,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     try {
       // Use location service fallback hierarchy
       final position = await LocationService.instance.getLastKnownOrDefault();
-      LoggingService.info('Using position from LocationService fallback hierarchy');
+      LoggingService.info(
+        'Using position from LocationService fallback hierarchy',
+      );
       return LatLng(position.latitude, position.longitude);
     } catch (e) {
       LoggingService.error('Failed to get position from LocationService', e);
@@ -1557,7 +1663,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       return const LatLng(-31.9505, 115.8605);
     }
   }
-
 
   void _updateDisplayedSites() {
     // Skip all site processing if sites are disabled
@@ -1574,7 +1679,8 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     final stopwatch = Stopwatch()..start();
 
     // Simple inline filtering: show search results if searching, otherwise show all sites
-    List<ParaglidingSite> filteredSites = _searchQuery.isNotEmpty && _searchResults.isNotEmpty
+    List<ParaglidingSite> filteredSites =
+        _searchQuery.isNotEmpty && _searchResults.isNotEmpty
         ? _searchResults
         : _allSites;
 
@@ -1600,7 +1706,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       'filter_time_ms': stopwatch.elapsedMilliseconds,
     });
   }
-
 
   void _onRefreshLocation() async {
     LoggingService.action('NearbySites', 'refresh_location', {});
@@ -1636,13 +1741,17 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   void _onSiteSelected(ParaglidingSite site) {
     final hasFlights = site.hasFlights;
 
-    LoggingService.action('NearbySites', hasFlights ? 'flown_site_selected' : 'new_site_selected', {
-      'site_id': site.id,
-      'site_name': site.name,
-      'site_type': site.siteType,
-      'rating': site.rating,
-      'has_flights': hasFlights,
-    });
+    LoggingService.action(
+      'NearbySites',
+      hasFlights ? 'flown_site_selected' : 'new_site_selected',
+      {
+        'site_id': site.id,
+        'site_name': site.name,
+        'site_type': site.siteType,
+        'rating': site.rating,
+        'has_flights': hasFlights,
+      },
+    );
 
     // No branch on site type. A landing opens the same screen a launch does -
     // it is a site, told apart by its glyph, not a different kind of thing.
@@ -1650,8 +1759,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     // is the forecast and the flyability verdict and nothing else.
     _showSiteDetails(paraglidingSite: site);
   }
-
-
 
   /// Jump to a location without dismissing search results
   void _jumpToLocation(ParaglidingSite site, {bool keepSearchActive = false}) {
@@ -1685,7 +1792,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     });
   }
 
-
   // Bounds-based loading methods (copied from EditSiteScreen)
   void _onBoundsChanged(LatLngBounds bounds) {
     final currentZoom = _mapController.camera.zoom;
@@ -1704,7 +1810,8 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
 
     // Check if bounds have changed significantly using MapBoundsManager
     // This prevents unnecessary reloads during minor map movements
-    final boundsChangedSignificantly = MapBoundsManager.instance.haveBoundsChangedSignificantly('nearby_sites', bounds, _currentBounds);
+    final boundsChangedSignificantly = MapBoundsManager.instance
+        .haveBoundsChangedSignificantly('nearby_sites', bounds, _currentBounds);
 
     if (!boundsChangedSignificantly) {
       // Silently skip - no logging needed for normal map panning/zooming
@@ -1721,73 +1828,92 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     }
 
     // Use MapBoundsManager for debounced loading with caching
-    MapBoundsManager.instance.loadSitesForBoundsDebounced(
-      context: 'nearby_sites',
-      bounds: bounds,
-      zoomLevel: _mapController.camera.zoom,
-      onLoaded: (result) {
-        if (mounted) {
-          setState(() {
-            _processSitesLoaded(result);
-          });
+    MapBoundsManager.instance
+        .loadSitesForBoundsDebounced(
+          context: 'nearby_sites',
+          bounds: bounds,
+          zoomLevel: _mapController.camera.zoom,
+          onLoaded: (result) {
+            if (mounted) {
+              setState(() {
+                _processSitesLoaded(result);
+              });
 
-          LoggingService.structured('NEARBY_SITES_LOADED', {
-            'sites_count': result.sites.length,
-            'flown_sites': result.sitesWithFlights.length,
-            'new_sites': result.sitesWithoutFlights.length,
-            'from_cache': MapBoundsManager.instance.areBoundsAlreadyLoaded('nearby_sites', bounds),
-          });
+              LoggingService.structured('NEARBY_SITES_LOADED', {
+                'sites_count': result.sites.length,
+                'flown_sites': result.sitesWithFlights.length,
+                'new_sites': result.sitesWithoutFlights.length,
+                'from_cache': MapBoundsManager.instance.areBoundsAlreadyLoaded(
+                  'nearby_sites',
+                  bounds,
+                ),
+              });
 
-          // Auto-fetch wind data when sites are loaded for the first time
-          // or when navigating to new sites that don't have wind data
-          // Use a short delay to ensure _displayedSites is fully updated
-          Future.delayed(const Duration(milliseconds: 50), () {
-            if (!mounted) return;
-            if (_displayedSites.isNotEmpty && (_hasMissingWindData() || _siteWindData.isEmpty)) {
-              if (!_activeLoadingOperations.contains(LoadingOperation.wind)) {
-                _fetchWindDataForSites();
-              } else {
-                LoggingService.debug('Skipping wind fetch (already loading)');
+              // Auto-fetch wind data when sites are loaded for the first time
+              // or when navigating to new sites that don't have wind data
+              // Use a short delay to ensure _displayedSites is fully updated
+              Future.delayed(const Duration(milliseconds: 50), () {
+                if (!mounted) return;
+                if (_displayedSites.isNotEmpty &&
+                    (_hasMissingWindData() || _siteWindData.isEmpty)) {
+                  if (!_activeLoadingOperations.contains(
+                    LoadingOperation.wind,
+                  )) {
+                    _fetchWindDataForSites();
+                  } else {
+                    LoggingService.debug(
+                      'Skipping wind fetch (already loading)',
+                    );
+                  }
+                }
+                // Also fetch weather stations
+                _fetchWeatherStations();
+              });
+            }
+          },
+          siteLimit: 50,
+          includeFlightCounts: true,
+        )
+        .then((_) {
+          // Loading completed - also check for missing wind data
+          // This handles the case when sites come from cache and onLoaded isn't called
+          LoggingService.info(
+            'Bounds load completed, checking for missing wind data after animation delay',
+          );
+          Future.delayed(const Duration(milliseconds: 500), () {
+            if (!mounted) {
+              LoggingService.info('Not mounted, skipping wind check');
+              return;
+            }
+            // Capture zoom AFTER delay, when cluster zoom animation is complete
+            final currentZoom = MapConstants.roundZoomForDisplay(
+              _mapController.camera.zoom,
+            );
+
+            if (_displayedSites.isNotEmpty &&
+                currentZoom >= MapConstants.minForecastZoom) {
+              final missingWindData = _hasMissingWindData(
+                includeUnknownStatus: true,
+              );
+              if (missingWindData) {
+                if (!_activeLoadingOperations.contains(LoadingOperation.wind)) {
+                  LoggingService.info(
+                    'Triggering wind fetch after bounds load completion',
+                  );
+                  _fetchWindDataForSites();
+                } else {
+                  LoggingService.debug(
+                    'Skipping duplicate wind fetch (already loading)',
+                  );
+                }
               }
             }
-            // Also fetch weather stations
-            _fetchWeatherStations();
           });
-        }
-      },
-      siteLimit: 50,
-      includeFlightCounts: true,
-    ).then((_) {
-      // Loading completed - also check for missing wind data
-      // This handles the case when sites come from cache and onLoaded isn't called
-      LoggingService.info('Bounds load completed, checking for missing wind data after animation delay');
-      Future.delayed(const Duration(milliseconds: 500), () {
-        if (!mounted) {
-          LoggingService.info('Not mounted, skipping wind check');
-          return;
-        }
-        // Capture zoom AFTER delay, when cluster zoom animation is complete
-        final currentZoom = MapConstants.roundZoomForDisplay(_mapController.camera.zoom);
-
-        if (_displayedSites.isNotEmpty && currentZoom >= MapConstants.minForecastZoom) {
-          final missingWindData = _hasMissingWindData(includeUnknownStatus: true);
-          if (missingWindData) {
-            if (!_activeLoadingOperations.contains(LoadingOperation.wind)) {
-              LoggingService.info('Triggering wind fetch after bounds load completion');
-              _fetchWindDataForSites();
-            } else {
-              LoggingService.debug('Skipping duplicate wind fetch (already loading)');
-            }
-          }
-        }
-      });
-    }).catchError((error) {
-      LoggingService.error('Failed to load sites for bounds', error);
-    });
+        })
+        .catchError((error) {
+          LoggingService.error('Failed to load sites for bounds', error);
+        });
   }
-
-
-
 
   /// Open a site's details as a page.
   ///
@@ -1798,29 +1924,32 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   /// underneath with its camera intact, and system back returns to it.
   void _showSiteDetails({required ParaglidingSite paraglidingSite}) {
     // Get wind data for this site
-    final windKey = SiteUtils.createSiteKey(paraglidingSite.latitude, paraglidingSite.longitude);
+    final windKey = SiteUtils.createSiteKey(
+      paraglidingSite.latitude,
+      paraglidingSite.longitude,
+    );
     final windData = _siteWindData[windKey];
 
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => SiteDetailsScreen(
-        site: null,
-        paraglidingSite: paraglidingSite,
-        userPosition: _userPosition,
-        windData: windData,
-        maxWindSpeed: _maxWindSpeed,
-        cautionWindSpeed: _cautionWindSpeed,
-        onWindDataFetched: (fetchedWindData) {
-          // Update parent's cache when the page fetches wind data
-          setState(() {
-            _siteWindData[windKey] = fetchedWindData;
-            _updateFlyabilityStatus(forceRecalculation: true);
-          });
-        },
-        onFavoriteToggled: () {
-          // Reload favorites list when favorite is toggled
-          _loadFavorites();
-        },
+          site: null,
+          paraglidingSite: paraglidingSite,
+          userPosition: _userPosition,
+          windData: windData,
+          maxWindSpeed: _maxWindSpeed,
+          cautionWindSpeed: _cautionWindSpeed,
+          onWindDataFetched: (fetchedWindData) {
+            // Update parent's cache when the page fetches wind data
+            setState(() {
+              _siteWindData[windKey] = fetchedWindData;
+              _updateFlyabilityStatus(forceRecalculation: true);
+            });
+          },
+          onFavoriteToggled: () {
+            // Reload favorites list when favorite is toggled
+            _loadFavorites();
+          },
         ),
       ),
     );
@@ -1830,18 +1959,19 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   void _showMapFilterDialog() async {
     try {
       // Get current filter states
-      final airspaceTypesEnum = await _openAipService.getExcludedAirspaceTypes();
+      final airspaceTypesEnum = await _openAipService
+          .getExcludedAirspaceTypes();
       final icaoClassesEnum = await _openAipService.getExcludedIcaoClasses();
       final clippingEnabled = await _openAipService.isClippingEnabled();
 
       // Convert enum maps to string maps for dialog
       final airspaceTypes = <String, bool>{
         for (final entry in airspaceTypesEnum.entries)
-          entry.key.abbreviation: entry.value
+          entry.key.abbreviation: entry.value,
       };
       final icaoClasses = <String, bool>{
         for (final entry in icaoClassesEnum.entries)
-          entry.key.abbreviation: entry.value
+          entry.key.abbreviation: entry.value,
       };
 
       if (!mounted) return;
@@ -1869,7 +1999,11 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
         ),
       );
     } catch (error, stackTrace) {
-      LoggingService.error('Failed to show map filter dialog', error, stackTrace);
+      LoggingService.error(
+        'Failed to show map filter dialog',
+        error,
+        stackTrace,
+      );
     }
   }
 
@@ -1884,7 +2018,11 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       final hasDisabledClasses = classes.values.contains(false);
 
       setState(() {
-        _hasActiveFilters = !_sitesEnabled || !_forecastEnabled || hasDisabledTypes || hasDisabledClasses;
+        _hasActiveFilters =
+            !_sitesEnabled ||
+            !_forecastEnabled ||
+            hasDisabledTypes ||
+            hasDisabledClasses;
       });
     } catch (e) {
       LoggingService.error('Failed to update active filters state', e);
@@ -1892,7 +2030,23 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
   }
 
   /// Handle filter apply from dialog
-  void _handleFilterApply(bool sitesEnabled, bool airspaceEnabled, bool forecastEnabled, bool weatherStationsEnabled, bool metarEnabled, bool nwsEnabled, bool openWindMapEnabled, bool ffvlEnabled, bool bomEnabled, bool wundergroundPwsEnabled, bool holfuyEnabled, Map<String, bool> types, Map<String, bool> classes, double maxAltitudeFt, bool clippingEnabled) async {
+  void _handleFilterApply(
+    bool sitesEnabled,
+    bool airspaceEnabled,
+    bool forecastEnabled,
+    bool weatherStationsEnabled,
+    bool metarEnabled,
+    bool nwsEnabled,
+    bool openWindMapEnabled,
+    bool ffvlEnabled,
+    bool bomEnabled,
+    bool wundergroundPwsEnabled,
+    bool holfuyEnabled,
+    Map<String, bool> types,
+    Map<String, bool> classes,
+    double maxAltitudeFt,
+    bool clippingEnabled,
+  ) async {
     try {
       // Update filter states
       final previousSitesEnabled = _sitesEnabled;
@@ -1931,13 +2085,34 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
       // what let the checkbox and the map disagree.
       await prefs.setBool(_forecastEnabledKey, forecastEnabled);
       await prefs.setBool(_weatherStationsEnabledKey, weatherStationsEnabled);
-      await prefs.setBool('weather_provider_${WeatherStationSource.awcMetar.name}_enabled', metarEnabled);
-      await prefs.setBool('weather_provider_${WeatherStationSource.nws.name}_enabled', nwsEnabled);
-      await prefs.setBool('weather_provider_${WeatherStationSource.openWindMap.name}_enabled', openWindMapEnabled);
-      await prefs.setBool('weather_provider_${WeatherStationSource.ffvl.name}_enabled', ffvlEnabled);
-      await prefs.setBool('weather_provider_${WeatherStationSource.bom.name}_enabled', bomEnabled);
-      await prefs.setBool('weather_provider_${WeatherStationSource.weatherUndergroundPws.name}_enabled', wundergroundPwsEnabled);
-      await prefs.setBool('weather_provider_${WeatherStationSource.holfuy.name}_enabled', holfuyEnabled);
+      await prefs.setBool(
+        'weather_provider_${WeatherStationSource.awcMetar.name}_enabled',
+        metarEnabled,
+      );
+      await prefs.setBool(
+        'weather_provider_${WeatherStationSource.nws.name}_enabled',
+        nwsEnabled,
+      );
+      await prefs.setBool(
+        'weather_provider_${WeatherStationSource.openWindMap.name}_enabled',
+        openWindMapEnabled,
+      );
+      await prefs.setBool(
+        'weather_provider_${WeatherStationSource.ffvl.name}_enabled',
+        ffvlEnabled,
+      );
+      await prefs.setBool(
+        'weather_provider_${WeatherStationSource.bom.name}_enabled',
+        bomEnabled,
+      );
+      await prefs.setBool(
+        'weather_provider_${WeatherStationSource.weatherUndergroundPws.name}_enabled',
+        wundergroundPwsEnabled,
+      );
+      await prefs.setBool(
+        'weather_provider_${WeatherStationSource.holfuy.name}_enabled',
+        holfuyEnabled,
+      );
       // Handle sites visibility changes
       if (!sitesEnabled && previousSitesEnabled) {
         // Sites were disabled - clear displayed sites and reset the bounds key
@@ -1947,7 +2122,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
         });
         // Clear cache so sites reload when re-enabled
         MapBoundsManager.instance.clearCache('nearby_sites');
-        LoggingService.action('MapFilter', 'sites_disabled', {'cleared_sites_count': _displayedSites.length});
+        LoggingService.action('MapFilter', 'sites_disabled', {
+          'cleared_sites_count': _displayedSites.length,
+        });
       } else if (sitesEnabled && !previousSitesEnabled) {
         // Sites were enabled - reload sites immediately (no debouncing for user toggle)
         if (_currentBounds != null) {
@@ -1972,7 +2149,8 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
                 // Fetch wind data if forecast enabled and zoomed in enough
                 Future.delayed(const Duration(milliseconds: 50), () {
                   if (!mounted) return;
-                  if (_displayedSites.isNotEmpty && (_hasMissingWindData() || _siteWindData.isEmpty)) {
+                  if (_displayedSites.isNotEmpty &&
+                      (_hasMissingWindData() || _siteWindData.isEmpty)) {
                     _fetchWindDataForSites();
                   }
                   // Also fetch weather stations
@@ -1982,7 +2160,10 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
             },
           );
         }
-        LoggingService.action('MapFilter', 'sites_enabled', {'reloading_sites': true, 'has_bounds': _currentBounds != null});
+        LoggingService.action('MapFilter', 'sites_enabled', {
+          'reloading_sites': true,
+          'has_bounds': _currentBounds != null,
+        });
       }
 
       // Handle forecast visibility changes
@@ -1992,14 +2173,21 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
           _siteWindData.clear();
           _siteFlyabilityStatus.clear();
         });
-        LoggingService.action('MapFilter', 'forecast_disabled', {'cleared_wind_data': true});
+        LoggingService.action('MapFilter', 'forecast_disabled', {
+          'cleared_wind_data': true,
+        });
       } else if (forecastEnabled && !previousForecastEnabled) {
         // Forecast was enabled - fetch wind data for visible sites if zoomed in
-        final currentZoom = MapConstants.roundZoomForDisplay(_mapController.camera.zoom);
-        if (_displayedSites.isNotEmpty && currentZoom >= MapConstants.minForecastZoom) {
+        final currentZoom = MapConstants.roundZoomForDisplay(
+          _mapController.camera.zoom,
+        );
+        if (_displayedSites.isNotEmpty &&
+            currentZoom >= MapConstants.minForecastZoom) {
           _fetchWindDataForSites();
         }
-        LoggingService.action('MapFilter', 'forecast_enabled', {'will_fetch': currentZoom >= MapConstants.minForecastZoom});
+        LoggingService.action('MapFilter', 'forecast_enabled', {
+          'will_fetch': currentZoom >= MapConstants.minForecastZoom,
+        });
       }
 
       // Handle weather stations visibility changes
@@ -2010,17 +2198,33 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
           _stationWindData.clear();
         });
         WeatherStationService.instance.clearCache();
-        LoggingService.action('MapFilter', 'weather_stations_disabled', {'cleared_stations': true, 'cleared_cache': true});
+        LoggingService.action('MapFilter', 'weather_stations_disabled', {
+          'cleared_stations': true,
+          'cleared_cache': true,
+        });
       } else if (weatherStationsEnabled && !previousWeatherStationsEnabled) {
         // Weather stations were enabled - fetch stations if zoomed in
-        final currentZoom = MapConstants.roundZoomForDisplay(_mapController.camera.zoom);
+        final currentZoom = MapConstants.roundZoomForDisplay(
+          _mapController.camera.zoom,
+        );
         if (currentZoom >= MapConstants.minForecastZoom) {
           _fetchWeatherStations();
         }
-        LoggingService.action('MapFilter', 'weather_stations_enabled', {'will_fetch': currentZoom >= MapConstants.minForecastZoom});
-      } else if (weatherStationsEnabled && (metarEnabled != previousMetarEnabled || nwsEnabled != previousNwsEnabled || openWindMapEnabled != previousOpenWindMapEnabled || ffvlEnabled != previousFfvlEnabled || bomEnabled != previousBomEnabled || wundergroundPwsEnabled != previousWundergroundPwsEnabled || holfuyEnabled != previousHolfuyEnabled)) {
+        LoggingService.action('MapFilter', 'weather_stations_enabled', {
+          'will_fetch': currentZoom >= MapConstants.minForecastZoom,
+        });
+      } else if (weatherStationsEnabled &&
+          (metarEnabled != previousMetarEnabled ||
+              nwsEnabled != previousNwsEnabled ||
+              openWindMapEnabled != previousOpenWindMapEnabled ||
+              ffvlEnabled != previousFfvlEnabled ||
+              bomEnabled != previousBomEnabled ||
+              wundergroundPwsEnabled != previousWundergroundPwsEnabled ||
+              holfuyEnabled != previousHolfuyEnabled)) {
         // Weather station providers changed - refresh stations
-        final currentZoom = MapConstants.roundZoomForDisplay(_mapController.camera.zoom);
+        final currentZoom = MapConstants.roundZoomForDisplay(
+          _mapController.camera.zoom,
+        );
         if (currentZoom >= MapConstants.minForecastZoom) {
           // Clear existing stations and re-fetch with new provider configuration
           WeatherStationService.instance.clearCache();
@@ -2036,10 +2240,12 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
           'holfuy_enabled': holfuyEnabled,
           'metar_changed': metarEnabled != previousMetarEnabled,
           'nws_changed': nwsEnabled != previousNwsEnabled,
-          'openwindmap_changed': openWindMapEnabled != previousOpenWindMapEnabled,
+          'openwindmap_changed':
+              openWindMapEnabled != previousOpenWindMapEnabled,
           'ffvl_changed': ffvlEnabled != previousFfvlEnabled,
           'bom_changed': bomEnabled != previousBomEnabled,
-          'wunderground_pws_changed': wundergroundPwsEnabled != previousWundergroundPwsEnabled,
+          'wunderground_pws_changed':
+              wundergroundPwsEnabled != previousWundergroundPwsEnabled,
           'holfuy_changed': holfuyEnabled != previousHolfuyEnabled,
         });
       }
@@ -2049,11 +2255,19 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
         // Convert string maps back to enum maps
         final typesEnum = <AirspaceType, bool>{
           for (final entry in types.entries)
-            AirspaceType.values.where((t) => t.abbreviation == entry.key).firstOrNull ?? AirspaceType.other: entry.value
+            AirspaceType.values
+                        .where((t) => t.abbreviation == entry.key)
+                        .firstOrNull ??
+                    AirspaceType.other:
+                entry.value,
         };
         final classesEnum = <IcaoClass, bool>{
           for (final entry in classes.entries)
-            IcaoClass.values.where((c) => c.abbreviation == entry.key).firstOrNull ?? IcaoClass.none: entry.value
+            IcaoClass.values
+                        .where((c) => c.abbreviation == entry.key)
+                        .firstOrNull ??
+                    IcaoClass.none:
+                entry.value,
         };
 
         // Update filters first, then enable airspace
@@ -2063,9 +2277,10 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
         await _openAipService.setAirspaceEnabled(true);
 
         // Check if filters changed (requires reload even if airspace was already enabled)
-        final filtersChanged = _excludedIcaoClasses != classesEnum ||
-                               _maxAltitudeFt != maxAltitudeFt ||
-                               _airspaceClippingEnabled != clippingEnabled;
+        final filtersChanged =
+            _excludedIcaoClasses != classesEnum ||
+            _maxAltitudeFt != maxAltitudeFt ||
+            _airspaceClippingEnabled != clippingEnabled;
 
         // Update local state AFTER all async operations complete
         // This ensures the map widget rebuilds with correct service state
@@ -2103,7 +2318,9 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
 
         if (previousAirspaceEnabled) {
           LoggingService.action('MapFilter', 'airspace_disabled', {
-            'preserved_filter_count': _excludedIcaoClasses.values.where((v) => v).length,
+            'preserved_filter_count': _excludedIcaoClasses.values
+                .where((v) => v)
+                .length,
             'filters_preserved': true,
           });
         }
@@ -2126,11 +2343,11 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
-    final visibleLivePilots =
-        _livePilotController.visiblePilotSnapshots(DateTime.now().toUtc());
+    final visibleLivePilots = _livePilotController.visiblePilotSnapshots(
+      DateTime.now().toUtc(),
+    );
     final showNoLiveFilterMatch = shouldShowNoLiveFilterNotice(
       livePilotsEnabled: _livePilotController.enabled,
       filterActive: _livePilotController.hasTrackedPilots,
@@ -2163,10 +2380,14 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
           PopupMenuButton<ParaglidingSite>(
             icon: const Icon(Icons.favorite),
             tooltip: 'Favorites',
-            enabled: !_activeLoadingOperations.contains(LoadingOperation.favorites),
+            enabled: !_activeLoadingOperations.contains(
+              LoadingOperation.favorites,
+            ),
             onOpened: _loadFavorites,
             itemBuilder: (context) {
-              if (_activeLoadingOperations.contains(LoadingOperation.favorites)) {
+              if (_activeLoadingOperations.contains(
+                LoadingOperation.favorites,
+              )) {
                 return [
                   const PopupMenuItem(
                     enabled: false,
@@ -2238,19 +2459,27 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
             onSelected: _onFavoriteSelected,
           ),
           MapSettingsMenu(
-            selectedMapProvider: (_mapKey.currentState as BaseMapState?)?.selectedMapProvider ?? MapProvider.openStreetMap,
+            selectedMapProvider:
+                (_mapKey.currentState as BaseMapState?)?.selectedMapProvider ??
+                MapProvider.openStreetMap,
             onMapProviderSelected: (provider) {
-              (_mapKey.currentState as BaseMapState?)?.selectMapProvider(provider);
+              (_mapKey.currentState as BaseMapState?)?.selectMapProvider(
+                provider,
+              );
               setState(() {}); // Force rebuild to update checkbox
             },
             onRefreshAll: _refreshAllWeatherData,
             onMapFilters: _showMapFilterDialog,
-            refreshDisabled: _activeLoadingOperations.contains(LoadingOperation.weatherStations) ||
-                             _activeLoadingOperations.contains(LoadingOperation.wind),
+            refreshDisabled:
+                _activeLoadingOperations.contains(
+                  LoadingOperation.weatherStations,
+                ) ||
+                _activeLoadingOperations.contains(LoadingOperation.wind),
             hasActiveFilters: _hasActiveFilters,
           ),
           AppMenuButton(
-            onDataChanged: _handleSiteDataChanged, // Call local handler which clears cache and reloads
+            onDataChanged:
+                _handleSiteDataChanged, // Call local handler which clears cache and reloads
             onRefreshAllTabs: widget.onRefreshAllTabs,
           ),
         ],
@@ -2259,192 +2488,189 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
         children: [
           // Main content
           _activeLoadingOperations.contains(LoadingOperation.initialLoad)
-            ? const Center(child: CircularProgressIndicator())
-            : _errorMessage != null
-                ? AppErrorState(
-                    message: _errorMessage!,
-                    onRetry: _loadData,
-                  )
-                : Stack(
-                      children: [
-                        // Map - using new BaseMapWidget-based implementation
-                        NearbySitesMap(
-                          key: _mapKey,
-                          mapController: _mapController,
-                          airspaceDataVersion: _airspaceDataVersion,
-                          sitesDataVersion: _sitesDataVersion,
-                          sites: _displayedSites,
-                          userLocation: _userPosition != null
-                              ? LatLng(_userPosition!.latitude, _userPosition!.longitude)
-                              : null,
-                          airspaceEnabled: _airspaceEnabled,
-                          maxAltitudeFt: _maxAltitudeFt,
-                          airspaceClippingEnabled: _airspaceClippingEnabled,
-                          onSiteSelected: _onSiteSelected,
-                          onLocationRequest: _onRefreshLocation,
-                          onSitesDataVersionChanged: _handleSitesVersionChanged,
-                          siteWindData: _siteWindData,
-                          siteFlyabilityStatus: _siteFlyabilityStatus,
-                          maxWindSpeed: _maxWindSpeed,
-                          cautionWindSpeed: _cautionWindSpeed,
-                          selectedDateTime: _selectedDateTime,
-                          forecastEnabled: _forecastEnabled,
-                          weatherStations: _weatherStations,
-                          stationWindData: _stationWindData,
-                          onStationReading: (key, wind) {
-                            // A Holfuy reading fetched on tap: fold it into the
-                            // same map the markers read, so the wind appears
-                            // behind the dialog that loaded it.
-                            if (mounted) {
-                              setState(() => _stationWindData[key] = wind);
-                            }
-                          },
-                          weatherStationsEnabled: _weatherStationsEnabled,
-                          livePilotsEnabled: _livePilotController.enabled,
-                          livePilots: visibleLivePilots,
-                          livePilotMapCenter: _livePilotController.distanceReference,
-                          selectedLivePilotId: _livePilotController.selectedPilotId,
-                          onLivePilotSelected: (pilotId) {
-                            _livePilotController.selectFromMap(pilotId);
-                          },
-                          onMapBlankTap: _onMapBlankTap,
-                          onBoundsChanged: _onBoundsChanged,
-                          showUserLocation: true,
-                          isLocationLoading: _activeLoadingOperations.contains(LoadingOperation.location),
-                          initialCenter: _mapCenterPosition,
-                          initialZoom: _currentZoom,
-                        ),
-
-                        if (showNoLiveFilterMatch && !_showLivePilotsPanel)
-                          Positioned(
-                            top: 12,
-                            left: 16,
-                            right: 16,
-                            child: Align(
-                              alignment: Alignment.topCenter,
-                              child: Container(
-                                key: const ValueKey('live_pilot_no_match'),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xEE0E141B),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.16),
-                                  ),
-                                ),
-                                child: Text(
-                                  'No filtered pilots are live in '
-                                  '${_livePilotController.radiusKm.round()} km.',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-
-                        Positioned(
-                          top: 0,
-                          right: 0,
-                          bottom: 0,
-                          width: _livePilotsPanelWidth,
-                          child: IgnorePointer(
-                            ignoring: !_showLivePilotsPanel,
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 280),
-                              switchInCurve: Curves.easeOutCubic,
-                              switchOutCurve: Curves.easeInCubic,
-                              transitionBuilder: (child, animation) =>
-                                  SlideTransition(
-                                    position: Tween<Offset>(
-                                      begin: const Offset(1, 0),
-                                      end: Offset.zero,
-                                    ).animate(animation),
-                                    child: child,
-                                  ),
-                              layoutBuilder: (
-                                currentChild,
-                                previousChildren,
-                              ) =>
-                                  Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      ...previousChildren,
-                                      ?currentChild,
-                                    ],
-                                  ),
-                              child: _showLivePilotsPanel
-                                  ? ClipRRect(
-                                      key: const ValueKey(
-                                        'live_pilots_side_sheet',
-                                      ),
-                                      borderRadius:
-                                          const BorderRadius.horizontal(
-                                            left: Radius.circular(16),
-                                          ),
-                                      child: _buildLivePilotsPanel(),
-                                    )
-                                  : const SizedBox.shrink(
-                                      key: ValueKey(
-                                        'live_pilots_side_sheet_hidden',
-                                      ),
-                                    ),
-                            ),
-                          ),
-                        ),
-
-                        // Auto-dismissing location notification
-                        if (_showLocationNotification)
-                          Positioned(
-                            bottom: 120,
-                            left: 16,
-                            right: 16,
-                            child: AnimatedOpacity(
-                              opacity: _showLocationNotification ? 1.0 : 0.0,
-                              duration: const Duration(milliseconds: 300),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.85),
-                                  borderRadius: BorderRadius.circular(8),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.3),
-                                      blurRadius: 6,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.location_off,
-                                      color: Colors.white.withValues(alpha: 0.9),
-                                      size: 18,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    const Expanded(
-                                      child: Text(
-                                        'Location unavailable',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+              ? const Center(child: CircularProgressIndicator())
+              : _errorMessage != null
+              ? AppErrorState(message: _errorMessage!, onRetry: _loadData)
+              : Stack(
+                  children: [
+                    // Map - using new BaseMapWidget-based implementation
+                    NearbySitesMap(
+                      key: _mapKey,
+                      mapController: _mapController,
+                      airspaceDataVersion: _airspaceDataVersion,
+                      sitesDataVersion: _sitesDataVersion,
+                      sites: _displayedSites,
+                      userLocation: _userPosition != null
+                          ? LatLng(
+                              _userPosition!.latitude,
+                              _userPosition!.longitude,
+                            )
+                          : null,
+                      airspaceEnabled: _airspaceEnabled,
+                      maxAltitudeFt: _maxAltitudeFt,
+                      airspaceClippingEnabled: _airspaceClippingEnabled,
+                      onSiteSelected: _onSiteSelected,
+                      onLocationRequest: _onRefreshLocation,
+                      onSitesDataVersionChanged: _handleSitesVersionChanged,
+                      siteWindData: _siteWindData,
+                      siteFlyabilityStatus: _siteFlyabilityStatus,
+                      maxWindSpeed: _maxWindSpeed,
+                      cautionWindSpeed: _cautionWindSpeed,
+                      selectedDateTime: _selectedDateTime,
+                      forecastEnabled: _forecastEnabled,
+                      weatherStations: _weatherStations,
+                      stationWindData: _stationWindData,
+                      onStationReading: (key, wind) {
+                        // A Holfuy reading fetched on tap: fold it into the
+                        // same map the markers read, so the wind appears
+                        // behind the dialog that loaded it.
+                        if (mounted) {
+                          setState(() => _stationWindData[key] = wind);
+                        }
+                      },
+                      weatherStationsEnabled: _weatherStationsEnabled,
+                      livePilotsEnabled: _livePilotController.enabled,
+                      livePilots: visibleLivePilots,
+                      livePilotMapCenter:
+                          _livePilotController.distanceReference,
+                      selectedLivePilotId: _livePilotController.selectedPilotId,
+                      onLivePilotSelected: (pilotId) {
+                        _livePilotController.selectFromMap(pilotId);
+                      },
+                      onMapBlankTap: _onMapBlankTap,
+                      onBoundsChanged: _onBoundsChanged,
+                      showUserLocation: true,
+                      isLocationLoading: _activeLoadingOperations.contains(
+                        LoadingOperation.location,
+                      ),
+                      initialCenter: _mapCenterPosition,
+                      initialZoom: _currentZoom,
                     ),
+
+                    if (showNoLiveFilterMatch && !_showLivePilotsPanel)
+                      Positioned(
+                        top: 12,
+                        left: 16,
+                        right: 16,
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: Container(
+                            key: const ValueKey('live_pilot_no_match'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xEE0E141B),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.16),
+                              ),
+                            ),
+                            child: Text(
+                              'No filtered pilots are live in '
+                              '${_livePilotController.radiusKm.round()} km.',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      bottom: 0,
+                      width: _livePilotsPanelWidth,
+                      child: IgnorePointer(
+                        ignoring: !_showLivePilotsPanel,
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 280),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, animation) =>
+                              SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(1, 0),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: child,
+                              ),
+                          layoutBuilder: (currentChild, previousChildren) =>
+                              Stack(
+                                fit: StackFit.expand,
+                                children: [...previousChildren, ?currentChild],
+                              ),
+                          child: _showLivePilotsPanel
+                              ? ClipRRect(
+                                  key: const ValueKey('live_pilots_side_sheet'),
+                                  borderRadius: const BorderRadius.horizontal(
+                                    left: Radius.circular(16),
+                                  ),
+                                  child: _buildLivePilotsPanel(),
+                                )
+                              : const SizedBox.shrink(
+                                  key: ValueKey(
+                                    'live_pilots_side_sheet_hidden',
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+
+                    // Auto-dismissing location notification
+                    if (_showLocationNotification)
+                      Positioned(
+                        bottom: 120,
+                        left: 16,
+                        right: 16,
+                        child: AnimatedOpacity(
+                          opacity: _showLocationNotification ? 1.0 : 0.0,
+                          duration: const Duration(milliseconds: 300),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(8),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.3),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.location_off,
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Text(
+                                    'Location unavailable',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
 
           // Combined loading overlay for sites, wind, and weather stations
           // Only show if there are actually things loading
@@ -2466,16 +2692,22 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
                     icon: Icons.air,
                     iconColor: Colors.lightBlue,
                     count: _displayedSites.length,
-                    state: _activeLoadingOperations.contains(LoadingOperation.wind)
+                    state:
+                        _activeLoadingOperations.contains(LoadingOperation.wind)
                         ? LoadingItemState.loading
                         : _forecastHasError
-                            ? LoadingItemState.error  // Show red cross on error
-                            : LoadingItemState.completed,  // Show green tick on success
+                        ? LoadingItemState
+                              .error // Show red cross on error
+                        : LoadingItemState
+                              .completed, // Show green tick on success
                   ),
                 // Only show weather station providers that are actually making API calls
                 ..._providersActuallyLoading.map((source) {
-                  final provider = WeatherStationProviderRegistry.getProvider(source);
-                  final state = _providerStates[source] ?? LoadingItemState.loading;
+                  final provider = WeatherStationProviderRegistry.getProvider(
+                    source,
+                  );
+                  final state =
+                      _providerStates[source] ?? LoadingItemState.loading;
 
                   return MapLoadingItem(
                     label: provider.displayName,
@@ -2493,11 +2725,16 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
               bottom: 20,
               left: 16,
               child: Tooltip(
-                message: MapConstants.roundZoomForDisplay(_currentZoom) < MapConstants.minForecastZoom
+                message:
+                    MapConstants.roundZoomForDisplay(_currentZoom) <
+                        MapConstants.minForecastZoom
                     ? 'Zoom in to 10 or greater to see flyability forecasts and weather station observations'
                     : 'Zoom level',
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.6),
                     borderRadius: BorderRadius.circular(12),
@@ -2515,7 +2752,8 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
             ),
 
           // Search dropdown overlay
-          if (_searchQuery.isNotEmpty && (_isSearching || _searchResults.isNotEmpty))
+          if (_searchQuery.isNotEmpty &&
+              (_isSearching || _searchResults.isNotEmpty))
             Positioned(
               top: 0,
               left: 0,
@@ -2526,50 +2764,51 @@ class NearbySitesScreenState extends State<NearbySitesScreen> with WidgetsBindin
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 300),
                   child: _isSearching
-                    ? Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Theme.of(context).colorScheme.primary,
+                      ? Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              'Searching sites...',
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.onSurface,
+                              const SizedBox(width: 12),
+                              Text(
+                                'Searching sites...',
+                                style: TextStyle(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
+                        )
+                      : ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: _searchResults.length,
+                          itemBuilder: (context, index) {
+                            final site = _searchResults[index];
+                            return SiteSearchResultTile(
+                              site: site,
+                              onTap: () {
+                                _jumpToLocation(site, keepSearchActive: false);
+                                setState(() {
+                                  _searchController.clear();
+                                  _searchQuery = '';
+                                  _searchResults = [];
+                                });
+                              },
+                            );
+                          },
                         ),
-                      )
-                    : ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: _searchResults.length,
-                        itemBuilder: (context, index) {
-                          final site = _searchResults[index];
-                          return SiteSearchResultTile(
-                            site: site,
-                            onTap: () {
-                              _jumpToLocation(site, keepSearchActive: false);
-                              setState(() {
-                                _searchController.clear();
-                                _searchQuery = '';
-                                _searchResults = [];
-                              });
-                            },
-                          );
-                        },
-                      ),
                 ),
               ),
             ),
-
         ],
       ),
     );
@@ -2608,7 +2847,8 @@ class _DraggableFilterDialog extends StatefulWidget {
     Map<String, bool> classes,
     double maxAltitudeFt,
     bool clippingEnabled,
-  ) onApply;
+  )
+  onApply;
 
   const _DraggableFilterDialog({
     required this.sitesEnabled,
@@ -2651,8 +2891,14 @@ class _DraggableFilterDialogState extends State<_DraggableFilterDialog> {
                 // Keep dialog within screen bounds
                 final screenSize = MediaQuery.of(context).size;
                 _position = Offset(
-                  _position.dx.clamp(0, screenSize.width - 300), // Assume dialog width ~300
-                  _position.dy.clamp(0, screenSize.height - 600), // Assume dialog height ~600
+                  _position.dx.clamp(
+                    0,
+                    screenSize.width - 300,
+                  ), // Assume dialog width ~300
+                  _position.dy.clamp(
+                    0,
+                    screenSize.height - 600,
+                  ), // Assume dialog height ~600
                 );
               });
             },

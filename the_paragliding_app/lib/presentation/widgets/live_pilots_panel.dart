@@ -18,8 +18,11 @@ import '../../utils/live_pilot_descriptor.dart';
 import '../../utils/live_pilot_utils.dart';
 import 'common/app_search_field.dart';
 import 'live_pilot_help_sheet.dart';
-import 'live_pilot_initial.dart';
 import 'live_pilot_mark.dart';
+
+enum _LivePilotHeaderAction { toggleEnabled, toggleAll, help }
+
+enum _LivePilotRowAction { showPath, navigate }
 
 /// The narrow Live Pilots panel. It contains the live list, filter controls,
 /// and a compact search for adding SkyLines users.
@@ -133,9 +136,9 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   String _skyKey(int userId) => 'sky:$userId';
@@ -246,16 +249,81 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
     }
   }
 
+  Widget _buildHeaderMenu() {
+    final canSelect = !_loadingFilters && _filtersError == null;
+    return PopupMenuButton<Object>(
+      key: const ValueKey('live_pilots_header_menu'),
+      tooltip: 'Live Pilots options',
+      padding: EdgeInsets.zero,
+      onSelected: (choice) {
+        if (choice is _LivePilotHeaderAction) {
+          switch (choice) {
+            case _LivePilotHeaderAction.toggleEnabled:
+              widget.onLivePilotsEnabledChanged(!widget.livePilotsEnabled);
+            case _LivePilotHeaderAction.toggleAll:
+              if (_filters.isNotEmpty) {
+                unawaited(_clearFilter());
+              } else {
+                unawaited(_selectAllLive());
+              }
+            case _LivePilotHeaderAction.help:
+              _showHelp();
+          }
+        } else if (choice is double) {
+          widget.onRadiusChanged(choice);
+        }
+      },
+      itemBuilder: (_) => [
+        CheckedPopupMenuItem<Object>(
+          value: _LivePilotHeaderAction.toggleEnabled,
+          checked: widget.livePilotsEnabled,
+          child: const Text('Live pilots'),
+        ),
+        const PopupMenuDivider(),
+        const PopupMenuItem<Object>(
+          enabled: false,
+          height: 30,
+          child: Text('Search radius'),
+        ),
+        for (final radius in livePilotRadiusChoicesKm)
+          CheckedPopupMenuItem<Object>(
+            value: radius,
+            checked: widget.radiusKm == radius,
+            enabled: widget.livePilotsEnabled,
+            child: Text('${radius.round()} km'),
+          ),
+        const PopupMenuDivider(),
+        if (canSelect)
+          PopupMenuItem<Object>(
+            value: _LivePilotHeaderAction.toggleAll,
+            enabled: widget.livePilotsEnabled && !_clearing,
+            child: Text(_filters.isNotEmpty ? 'Deselect all' : 'Select all'),
+          ),
+        const PopupMenuItem<Object>(
+          value: _LivePilotHeaderAction.help,
+          child: Text('How to read this'),
+        ),
+      ],
+      child: const SizedBox(
+        width: 40,
+        height: 40,
+        child: Icon(Icons.more_vert, size: 20),
+      ),
+    );
+  }
+
   void _showHelp() {
     LoggingService.action('LivePilots', 'help_opened', {});
-    unawaited(showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      constraints: const BoxConstraints(maxWidth: 560),
-      builder: (context) => const LivePilotHelpSheet(),
-    ));
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        constraints: const BoxConstraints(maxWidth: 560),
+        builder: (context) => const LivePilotHelpSheet(),
+      ),
+    );
   }
 
   Future<void> _toggleUserAndSelect(SkyLinesUser user) async {
@@ -347,10 +415,7 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
 
   String _radiusLabel() => '${widget.radiusKm.round()} km';
 
-  double? _radiusDistanceKm(
-    LatLng? radiusCenter,
-    LivePilotPosition? position,
-  ) {
+  double? _radiusDistanceKm(LatLng? radiusCenter, LivePilotPosition? position) {
     if (radiusCenter == null || position == null) return null;
     return livePilotDistanceKm(
       radiusCenter.latitude,
@@ -381,8 +446,8 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
     final age = position == null
         ? null
         : now.isBefore(position.reportedAt)
-            ? Duration.zero
-            : now.difference(position.reportedAt);
+        ? Duration.zero
+        : now.difference(position.reportedAt);
     return buildLivePilotDescriptor(
       name: pilot.displayName,
       position: position,
@@ -411,17 +476,20 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
       );
       final position = live != null ? live.position : pilot.lastPosition;
       final radiusDistance = _radiusDistanceKm(radiusCenter, live?.position);
-      rows.add(_PanelRow(
-        descriptor: descriptor,
-        position: position,
-        filter: pilot,
-        skylineId: userId,
-        canSelect: userId != null &&
-            live != null &&
-            live.position != null &&
-            radiusDistance != null &&
-            radiusDistance <= widget.radiusKm,
-      ));
+      rows.add(
+        _PanelRow(
+          descriptor: descriptor,
+          position: position,
+          filter: pilot,
+          skylineId: userId,
+          canSelect:
+              userId != null &&
+              live != null &&
+              live.position != null &&
+              radiusDistance != null &&
+              radiusDistance <= widget.radiusKm,
+        ),
+      );
     }
     rows.sort(_compareRows);
     return rows;
@@ -448,13 +516,15 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
       );
       final radiusDistance = _radiusDistanceKm(radiusCenter, position);
       if (radiusDistance == null || radiusDistance > widget.radiusKm) continue;
-      rows.add(_PanelRow(
-        descriptor: descriptor,
-        position: position,
-        user: SkyLinesUser(id: userId, name: snapshot.displayName),
-        skylineId: userId,
-        canSelect: true,
-      ));
+      rows.add(
+        _PanelRow(
+          descriptor: descriptor,
+          position: position,
+          user: SkyLinesUser(id: userId, name: snapshot.displayName),
+          skylineId: userId,
+          canSelect: true,
+        ),
+      );
     }
     rows.sort(_compareRows);
     return rows;
@@ -470,14 +540,14 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
       if (byDistance != 0) return byDistance;
     }
     return a.descriptor.title.toLowerCase().compareTo(
-          b.descriptor.title.toLowerCase(),
-        );
+      b.descriptor.title.toLowerCase(),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final panelColor = theme.colorScheme.surface.withValues(alpha: 0.64);
+    final panelColor = theme.colorScheme.surface.withValues(alpha: 0.42);
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
@@ -490,95 +560,38 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
             child: Column(
               children: [
                 Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 4, 2),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Live Pilots',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  if (!_loadingFilters && _filtersError == null)
-                    TextButton(
-                      onPressed: _clearing
-                          ? null
-                          : _filters.isNotEmpty
-                              ? _clearFilter
-                              : _selectAllLive,
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.fromLTRB(10, 8, 0, 2),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Live Pilots',
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ),
+                        ),
                       ),
-                      child: Text(
-                        _filters.isNotEmpty ? 'Deselect all' : 'Select all',
+                      _buildHeaderMenu(),
+                      IconButton(
+                        tooltip: 'Close Live Pilots',
+                        onPressed: widget.onClose,
+                        icon: const Icon(Icons.close),
                       ),
-                    ),
-                  IconButton(
-                    tooltip: 'How to read this',
-                    onPressed: _showHelp,
-                    icon: const Icon(Icons.help_outline),
-                    iconSize: 20,
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 40,
-                      height: 40,
-                    ),
+                    ],
                   ),
-                  IconButton(
-                    tooltip: 'Close Live Pilots',
-                    onPressed: widget.onClose,
-                    icon: const Icon(Icons.close),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                  child: AppSearchField(
+                    controller: _searchController,
+                    hintText: 'Search SkyLines...',
+                    onChanged: _onQueryChanged,
                   ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 8, 0),
-              child: Row(
-                children: [
-                  Checkbox(
-                    value: widget.livePilotsEnabled,
-                    onChanged: (value) =>
-                        widget.onLivePilotsEnabledChanged(value ?? false),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  const Expanded(child: Text('Live pilots')),
-                  Text(
-                    'Within',
-                    style: theme.textTheme.labelSmall,
-                  ),
-                  const SizedBox(width: 4),
-                  DropdownButton<double>(
-                    value: widget.radiusKm,
-                    isDense: true,
-                    underline: const SizedBox.shrink(),
-                    items: livePilotRadiusChoicesKm.map((value) {
-                      return DropdownMenuItem<double>(
-                        value: value,
-                        child: Text('${value.round()} km'),
-                      );
-                    }).toList(),
-                    onChanged: widget.livePilotsEnabled
-                        ? (value) {
-                            if (value != null) {
-                              widget.onRadiusChanged(value);
-                            }
-                          }
-                        : null,
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-              child: AppSearchField(
-                controller: _searchController,
-                hintText: 'Search SkyLines...',
-                onChanged: _onQueryChanged,
-              ),
-            ),
+                ),
                 Expanded(child: _buildBody(theme)),
                 if (widget.locationUnknown)
                   _buildLocationFallbackWarning(theme),
@@ -646,7 +659,7 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
       return _PanelMessage(
         icon: Icons.visibility_off_outlined,
         title: 'Live pilots are off',
-        message: 'Turn on Live pilots to see live pilots again.',
+        message: 'Use the menu to turn on Live pilots.',
       );
     }
     return ListenableBuilder(
@@ -656,8 +669,7 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
       ]),
       builder: (context, _) {
         final center = widget.mapCenter.value;
-        final distanceReference =
-            widget.distanceReference.value ?? center;
+        final distanceReference = widget.distanceReference.value ?? center;
         return _buildList(theme, center, distanceReference);
       },
     );
@@ -695,19 +707,23 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
       }
       children.addAll(_rowWidgets(nearbyRows));
     } else if (_filters.isEmpty) {
-      children.add(_PanelMessage(
-        icon: Icons.people_outline,
-        title: 'No live pilots within ${_radiusLabel()}',
-        message: 'Search SkyLines to choose pilots.',
-      ));
-    } else {
-      children.add(Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-        child: Text(
-          'No other live pilots within ${_radiusLabel()}.',
-          style: theme.textTheme.bodySmall,
+      children.add(
+        _PanelMessage(
+          icon: Icons.people_outline,
+          title: 'No live pilots within ${_radiusLabel()}',
+          message: 'Search SkyLines to choose pilots.',
         ),
-      ));
+      );
+    } else {
+      children.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+          child: Text(
+            'No other live pilots within ${_radiusLabel()}.',
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+      );
     }
 
     return ListView(
@@ -719,10 +735,7 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
   Widget _sectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-      child: Text(
-        title,
-        style: Theme.of(context).textTheme.labelLarge,
-      ),
+      child: Text(title, style: Theme.of(context).textTheme.labelLarge),
     );
   }
 
@@ -731,7 +744,7 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
     for (var index = 0; index < rows.length; index++) {
       widgets.add(_buildRow(rows[index]));
       if (index < rows.length - 1) {
-        widgets.add(const Divider(height: 1, indent: 44));
+        widgets.add(const Divider(height: 1, indent: 20));
       }
     }
     return widgets;
@@ -746,135 +759,145 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
     final onToggle = filter != null
         ? () => _removeFilter(filter)
         : () => _toggleUser(user!);
-    VoidCallback? onSelect;
+    VoidCallback? onShowPath;
     if (row.canSelect && row.skylineId != null) {
       if (filter != null) {
-        onSelect = () => widget.onPilotSelected(row.skylineId!);
+        onShowPath = () => widget.onPilotSelected(row.skylineId!);
       } else if (user != null) {
-        onSelect = () => _toggleUserAndSelect(user);
+        onShowPath = () => _toggleUserAndSelect(user);
       }
     }
-
     final bearing = row.descriptor.bearingDegrees;
     final isSelected =
         row.skylineId != null && row.skylineId == widget.selectedPilotId;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 44,
-              child: Checkbox(
-                value: filter != null,
-                onChanged: busy ? null : (_) => onToggle(),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-            ),
-            Expanded(
-              child: InkWell(
-                onTap: onSelect,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 7, bottom: 7),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 1, right: 8),
-                        child: LivePilotMark(
-                          key: isSelected
-                              ? ValueKey(
-                                  'live_pilot_selected_mark_${row.skylineId}',
-                                )
-                              : null,
-                          initials: row.descriptor.initials,
-                          color: row.descriptor.statusColor,
-                          size: livePilotInitialPanelSize,
-                          selected: isSelected,
-                          outerSize: 36,
-                        ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    row.descriptor.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  row.descriptor.distanceLabel,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                    color:
-                                        theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                if (bearing != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(left: 2),
-                                    child: Transform.rotate(
-                                      angle: bearing * math.pi / 180,
-                                      child: Icon(
-                                        Icons.arrow_upward,
-                                        size: 10,
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            Text(
-                              row.descriptor.metrics,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 10.5),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (row.position != null)
+    final canNavigate = row.position != null;
+    final hasMenu = onShowPath != null || canNavigate;
+    return Container(
+      key: isSelected
+          ? ValueKey('live_pilot_selected_row_${row.skylineId}')
+          : null,
+      decoration: isSelected
+          ? BoxDecoration(color: livePilotAccent.withValues(alpha: 0.12))
+          : null,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 2),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Padding(
-                padding: const EdgeInsets.only(left: 4, top: 7),
-                child: IconButton(
-                  tooltip: 'Navigate to ${row.descriptor.name}',
-                  onPressed: () => _navigateToPilot(row),
-                  icon: const Icon(Icons.directions, size: 18),
-                  color: Colors.blue,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 32,
-                    height: 32,
-                  ),
-                  style: IconButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(32, 32),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const EdgeInsets.only(left: 8, top: 10),
+                child: Container(
+                  key: ValueKey('live_pilot_status_bar_${row.skylineId}'),
+                  width: 4,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: row.descriptor.statusColor,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
-          ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: filter != null
+                      ? 'Untrack ${row.descriptor.name}'
+                      : 'Track ${row.descriptor.name}',
+                  child: InkWell(
+                    onTap: busy ? null : onToggle,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 7, bottom: 7),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  row.descriptor.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                row.descriptor.distanceLabel,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              if (bearing != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 2),
+                                  child: Transform.rotate(
+                                    angle: bearing * math.pi / 180,
+                                    child: Icon(
+                                      Icons.arrow_upward,
+                                      size: 10,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          Text(
+                            row.descriptor.metrics,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 10.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (hasMenu)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: PopupMenuButton<_LivePilotRowAction>(
+                    key: ValueKey('live_pilot_row_menu_${row.skylineId}'),
+                    tooltip: '${row.descriptor.name} actions',
+                    padding: EdgeInsets.zero,
+                    enabled: !busy,
+                    onSelected: (action) {
+                      switch (action) {
+                        case _LivePilotRowAction.showPath:
+                          onShowPath?.call();
+                        case _LivePilotRowAction.navigate:
+                          unawaited(_navigateToPilot(row));
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (onShowPath != null)
+                        const PopupMenuItem(
+                          value: _LivePilotRowAction.showPath,
+                          child: Text('Show path'),
+                        ),
+                      if (canNavigate)
+                        const PopupMenuItem(
+                          value: _LivePilotRowAction.navigate,
+                          child: Text('Navigate'),
+                        ),
+                    ],
+                    child: const SizedBox(
+                      width: 34,
+                      height: 40,
+                      child: Icon(Icons.more_vert, size: 18),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -927,43 +950,51 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
   }
 
   Widget _buildSearchRow(SkyLinesUser user) {
+    final theme = Theme.of(context);
     final selected = _filterFor(user.id) != null;
     final busyKey = _skyKey(user.id);
     final busy = _busyKeys.contains(busyKey) || _clearing;
     final userId = user.id;
-    return Row(
-      children: [
-        SizedBox(
-          width: 44,
-          child: Checkbox(
-            value: selected,
-            onChanged: busy ? null : (_) => _toggleUser(user),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-        ),
-        Expanded(
-          child: InkWell(
-            onTap: busy ? null : () => _toggleUser(user),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    user.name,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  Text(
-                    'SkyLines · $userId',
-                    style: const TextStyle(fontSize: 11.5),
-                  ),
-                ],
+    return Semantics(
+      button: true,
+      label: selected ? 'Remove ${user.name}' : 'Add ${user.name}',
+      child: InkWell(
+        onTap: busy ? null : () => _toggleUser(user),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 6, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      'SkyLines · $userId',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(width: 6),
+              Icon(
+                selected ? Icons.check_circle : Icons.add_circle_outline,
+                size: 18,
+                color: selected
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -1025,10 +1056,7 @@ class _PanelMessage extends StatelessWidget {
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 8),
-              TextButton(
-                onPressed: onAction,
-                child: Text(actionLabel!),
-              ),
+              TextButton(onPressed: onAction, child: Text(actionLabel!)),
             ],
           ],
         ),
