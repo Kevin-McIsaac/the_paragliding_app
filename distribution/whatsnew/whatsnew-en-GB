@@ -1,9 +1,9 @@
-• Weather Underground stations now come from the shared
-  catalogue, so their positions and live wind appear with no
-  API key.
+• Live Pilots now shows SkyLines pilots on the Sites map.
+  Search for pilots, set a search radius, and track the pilots
+  you want to follow.
 
-• Tap a Holfuy or Weather Underground station to open its page
-  full screen. The wind barb appears when the reading lands.
+• Tap a pilot in the panel to track it, and use the icons to
+  navigate or toggle its recent path on the map.
 
-• Station pages now scroll, and a page that loaded no longer
-  goes blank on a subresource error.
+• Bureau of Meteorology station pop-ups now open the correct
+  station observation page.
