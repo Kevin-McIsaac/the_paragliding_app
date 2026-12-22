@@ -120,27 +120,17 @@ class SkyLinesApiClient {
 
   /// Fetch current positions and recent tracks.
   ///
-  /// An empty [userIds] fetches live tracks for every pilot with a current
-  /// fix. The screen uses that for the unfiltered all-pilot map.
+  /// Only requested [userIds] get profiles and tracks. With no ids, this
+  /// fetches latest fixes only. A tracked pilot gets its track when selected.
   Future<SkyLinesLiveUpdate> fetchLiveUpdate(Iterable<int> userIds) async {
     final ids = userIds.toSet().toList()..sort();
     if (ids.isEmpty) {
       final latest = await _fetchLatestFixes();
-      final allIds = latest.keys.toList()..sort();
-      if (allIds.isEmpty) {
-        return SkyLinesLiveUpdate(
-          latestFixes: latest,
-          profiles: const {},
-          tracks: const {},
-          missingUserIds: const {},
-        );
-      }
-      final live = await _fetchLiveData(allIds);
       return SkyLinesLiveUpdate(
         latestFixes: latest,
-        profiles: live.profiles,
-        tracks: live.tracks,
-        missingUserIds: live.missing,
+        profiles: const {},
+        tracks: const {},
+        missingUserIds: const {},
       );
     }
 

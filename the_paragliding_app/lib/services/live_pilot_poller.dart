@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'skylines/skylines_api_client.dart';
 
-/// Polls SkyLines for the filtered users, or for all live users when the
-/// filter is empty.
+/// Polls SkyLines for latest fixes, and for tracks of the filtered users.
 ///
 /// The screen creates one poller for the pilot layer and stops it when the
 /// layer leaves the foreground. It does not own the client.

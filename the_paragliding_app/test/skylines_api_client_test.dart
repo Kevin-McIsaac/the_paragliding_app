@@ -183,7 +183,7 @@ void main() {
     expect(update.missingUserIds, isEmpty);
   });
 
-  test('an empty id list asks for every live pilot', () async {
+  test('an empty id list returns latest fixes without tracks', () async {
     final paths = <String>[];
     final client = SkyLinesApiClient(
       baseUrl: 'https://example.test/api',
@@ -201,14 +201,11 @@ void main() {
 
     final update = await client.fetchLiveUpdate(<int>[]);
 
-    expect(paths, [
-      '/api/tracking/latest.json',
-      '/api/live/7,8',
-    ]);
+    expect(paths, ['/api/tracking/latest.json']);
     expect(update.latestFixes.keys, containsAll([7, 8]));
     expect(update.latestFixes[8]!.pilotName, 'Second Pilot');
-    expect(update.profiles.keys, containsAll([7, 8]));
-    expect(update.tracks.keys, containsAll([7, 8]));
+    expect(update.profiles, isEmpty);
+    expect(update.tracks, isEmpty);
   });
 
   test('an empty id list with no live fixes requests no tracks', () async {
