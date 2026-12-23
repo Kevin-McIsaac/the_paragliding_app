@@ -663,6 +663,13 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
       onClose: () {
         if (mounted) setState(() => _showMapFilterPanel = false);
       },
+      onAirspaceDataChanged: () {
+        refreshData();
+      },
+      siteCountriesInView: {
+        for (final site in (_allSites.isNotEmpty ? _allSites : _displayedSites))
+          if (site.country != null && site.country!.isNotEmpty) site.country!,
+      }.toList(),
     );
   }
 

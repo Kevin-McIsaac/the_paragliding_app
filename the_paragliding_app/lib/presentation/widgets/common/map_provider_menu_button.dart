@@ -29,7 +29,7 @@ class MapProviderMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primaryColor = Theme.of(context).colorScheme.primary;
+    final colors = Theme.of(context).colorScheme;
 
     return PopupMenuButton<MapProvider>(
       icon: Icon(_getProviderIcon(selectedMapProvider)),
@@ -45,7 +45,7 @@ class MapProviderMenuButton extends StatelessWidget {
               Icon(
                 _getProviderIcon(provider),
                 size: 18,
-                color: isSelected ? primaryColor : null,
+                color: colors.onSurfaceVariant,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -53,12 +53,12 @@ class MapProviderMenuButton extends StatelessWidget {
                   provider.displayName,
                   style: TextStyle(
                     fontWeight: isSelected ? FontWeight.w600 : null,
-                    color: isSelected ? primaryColor : null,
+                    color: colors.onSurface,
                   ),
                 ),
               ),
               if (isSelected)
-                Icon(Icons.check, size: 18, color: primaryColor),
+                Icon(Icons.check, size: 18, color: colors.primary),
             ],
           ),
         );
