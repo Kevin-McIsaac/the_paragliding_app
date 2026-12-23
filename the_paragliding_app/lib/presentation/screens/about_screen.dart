@@ -283,6 +283,54 @@ class _AboutScreenState extends State<AboutScreen> {
 
             const SizedBox(height: 24),
 
+            // Live Pilot Data Attribution Card
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.paragliding,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Live Pilot Data',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Live pilot positions and tracks are provided by:',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    AppAttributionLink.standard(
+                      url: 'https://skylines.aero',
+                      icon: Icons.public,
+                      text: 'SkyLines - community gliding platform',
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'SkyLines pilots share their flights publicly. '
+                      'The app shows only the pilots that you select.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.grey[600],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
             // Weather Data Attribution Card
             Card(
               child: Padding(
@@ -461,6 +509,7 @@ class _AboutScreenState extends State<AboutScreen> {
                     Text(
                       '• Map imagery: OpenStreetMap, Google Maps, Esri, Cesium Ion\n'
                       '• Paragliding sites: ParaglidingEarth API\n'
+                      '• Live pilots: SkyLines API\n'
                       '• Airspace data: OpenAIP API\n'
                       '• Weather forecasts: Open-Meteo API\n'
                       '• Aviation Weather Center: Airport weather (METAR format)\n'
