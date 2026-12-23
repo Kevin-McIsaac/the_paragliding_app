@@ -1,7 +1,10 @@
-• Map Filters and Change Map Provider now have their own buttons on
-  the Sites app bar.
+• The Map Filters panel is easier to use, with clearer controls, larger
+  touch targets, a scroll bar and a compact elevation slider.
 
-• The Map Filters panel now slides in from the right like Live Pilots.
-  The panel background and controls are easier to read over the map.
+• Airspace now downloads only missing countries for the map view,
+  shows progress and turns on when the download finishes.
 
-• The old Map Settings menu and its Refresh All action are removed.
+• Airspace and Clip show a disabled state when region data is not
+  downloaded.
+
+• The Map Provider menu now uses a simpler selected state.
