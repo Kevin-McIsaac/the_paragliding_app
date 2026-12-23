@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import '../../services/airspace_country_service.dart';
 import '../../services/logging_service.dart';
 import '../../data/models/airspace_enums.dart';
 import '../../data/models/weather_station_source.dart';
@@ -49,6 +51,13 @@ class MapFilterDialog extends StatefulWidget {
   /// Called when the close button is pressed. Defaults to closing the route.
   final VoidCallback? onClose;
 
+  /// Called after airspace country data is downloaded or removed.
+  final VoidCallback? onAirspaceDataChanged;
+
+  /// Country names or codes for sites in the current map view.
+  final List<String> siteCountriesInView;
+
+
   const MapFilterDialog({
     super.key,
     required this.sitesEnabled,
@@ -68,6 +77,8 @@ class MapFilterDialog extends StatefulWidget {
     required this.clippingEnabled,
     required this.onApply,
     this.onClose,
+    this.onAirspaceDataChanged,
+    this.siteCountriesInView = const [],
   });
 
   @override
@@ -97,6 +108,17 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
   // Controllers for multi_dropdown
   late final MultiSelectController<String> _typesController;
   late final MultiSelectController<String> _classesController;
+
+  final ScrollController _scrollController = ScrollController();
+
+  bool _airspaceDataAvailable = false;
+  Set<String> _missingAirspaceCountries = const {};
+  bool _downloadingMissingAirspace = false;
+  double _downloadProgress = 0;
+  String? _downloadStatus;
+  bool _loadingAirspaceCountries = true;
+
+  bool get _airspaceHasData => _airspaceDataAvailable;
 
   // Dynamic generation of all airspace types from enum
   static Map<String, String> get _typeDescriptions {
@@ -153,11 +175,163 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
     _typesController = MultiSelectController<String>();
     _classesController = MultiSelectController<String>();
 
+    _loadAirspaceCountryState();
+
     // Update controller selections after first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _updateControllerSelections();
     });
   }
+
+  Future<void> _loadAirspaceCountryState() async {
+    try {
+      final metadata = await AirspaceCountryService.instance.getCountryMetadata();
+      final downloadedCodes = metadata.keys.toSet();
+      final viewCodes = _availableCountryCodesInView();
+      final hasViewData = viewCodes.isEmpty
+          ? metadata.isNotEmpty
+          : viewCodes.any(downloadedCodes.contains);
+      final missing = _missingAirspaceCountriesFor(downloadedCodes);
+      if (!mounted) return;
+      setState(() {
+        _airspaceDataAvailable = hasViewData;
+        _missingAirspaceCountries = missing;
+        _loadingAirspaceCountries = false;
+      });
+    } catch (error, stackTrace) {
+      LoggingService.error(
+        'Failed to load airspace country state',
+        error,
+        stackTrace,
+      );
+      if (!mounted) return;
+      setState(() => _loadingAirspaceCountries = false);
+    }
+  }
+
+  Set<String> _availableCountryCodesInView() {
+    final byNameOrCode = <String, String>{};
+    for (final entry in AirspaceCountryService.availableCountries.entries) {
+      byNameOrCode[entry.key.toLowerCase()] = entry.key;
+      byNameOrCode[entry.value.name.toLowerCase()] = entry.key;
+    }
+    final codes = <String>{};
+    for (final country in widget.siteCountriesInView) {
+      final code = byNameOrCode[country.trim().toLowerCase()];
+      if (code != null) codes.add(code);
+    }
+    return codes;
+  }
+
+  Set<String> _missingAirspaceCountriesFor(Set<String> downloadedCodes) {
+    return _availableCountryCodesInView()
+        .where((code) => !downloadedCodes.contains(code))
+        .toSet();
+  }
+
+  String _missingAirspaceLabel() {
+    final names = _missingAirspaceCountries
+        .map(
+          (code) =>
+              AirspaceCountryService.availableCountries[code]?.name ?? code,
+        )
+        .toList()
+      ..sort();
+    if (names.length == 1) return 'Download airspace for ${names.first}';
+    if (names.length <= 3) return 'Download airspace for ${names.join(', ')}';
+    return 'Download airspace for ${names.length} countries';
+  }
+
+  Future<void> _downloadMissingAirspace() async {
+    if (_downloadingMissingAirspace || _missingAirspaceCountries.isEmpty) {
+      return;
+    }
+    final countriesToDownload = _missingAirspaceCountries.toList()..sort();
+    setState(() {
+      _downloadingMissingAirspace = true;
+      _downloadProgress = 0;
+      _downloadStatus = 'Downloading airspace...';
+    });
+
+    final service = AirspaceCountryService.instance;
+    final total = countriesToDownload.length;
+    var successfulDownloads = 0;
+    var failedDownloads = 0;
+    try {
+      final selected = (await service.getSelectedCountries()).toSet();
+      for (var index = 0; index < total; index++) {
+        if (!mounted) return;
+        final code = countriesToDownload[index];
+        final name =
+            AirspaceCountryService.availableCountries[code]?.name ?? code;
+        setState(() => _downloadStatus = 'Downloading $name...');
+        selected.add(code);
+        await service.setSelectedCountries(selected.toList());
+        final result = await service.downloadCountryData(
+          code,
+          onProgress: (progress) {
+            if (!mounted) return;
+            setState(() {
+              _downloadProgress = ((index + progress) / total).clamp(0.0, 1.0);
+              _downloadStatus =
+                  'Downloading $name... ${(progress * 100).round()}%';
+            });
+          },
+        );
+        if (result.success) {
+          successfulDownloads++;
+          if (mounted) {
+            setState(() {
+              _downloadProgress = ((index + 1) / total).clamp(0.0, 1.0);
+            });
+          }
+        } else {
+          failedDownloads++;
+          selected.remove(code);
+          await service.setSelectedCountries(selected.toList());
+          LoggingService.error(
+            'Failed to download airspace for $code: ${result.error}',
+          );
+        }
+      }
+    } catch (error, stackTrace) {
+      LoggingService.error(
+        'Failed to download missing airspace',
+        error,
+        stackTrace,
+      );
+      failedDownloads++;
+    } finally {
+      if (mounted) {
+        await _loadAirspaceCountryState();
+        if (mounted) {
+          setState(() {
+            _downloadingMissingAirspace = false;
+            _downloadProgress = 0;
+            _downloadStatus = null;
+          });
+          if (successfulDownloads > 0) {
+            if (!_airspaceEnabled) {
+              setState(() => _airspaceEnabled = true);
+            }
+            _applyFiltersImmediately();
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _updateControllerSelections();
+            });
+            widget.onAirspaceDataChanged?.call();
+          }
+          if (failedDownloads > 0) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Some airspace data could not be downloaded.'),
+              ),
+            );
+          }
+        }
+      }
+    }
+  }
+
 
   /// Load the saved weather model preference
   Future<void> _loadWeatherModelPreference() async {
@@ -190,6 +364,10 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
     if (oldWidget.airspaceTypes != widget.airspaceTypes ||
         oldWidget.icaoClasses != widget.icaoClasses) {
       _updateControllerSelections();
+    }
+
+    if (!listEquals(oldWidget.siteCountriesInView, widget.siteCountriesInView)) {
+      _loadAirspaceCountryState();
     }
   }
 
@@ -226,6 +404,196 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
 
   ColorScheme get _colors => Theme.of(context).colorScheme;
 
+  TextTheme get _text => Theme.of(context).textTheme;
+
+  TextStyle get _rowLabelStyle =>
+      _text.bodyMedium?.copyWith(color: _colors.onSurface) ??
+      TextStyle(color: _colors.onSurface, fontSize: 14);
+
+  TextStyle get _rowSubtitleStyle =>
+      _text.bodySmall?.copyWith(
+        color: _colors.onSurface.withValues(alpha: 0.75),
+      ) ??
+      TextStyle(
+        color: _colors.onSurface.withValues(alpha: 0.75),
+        fontSize: 12,
+      );
+
+  TextStyle get _sectionTitleStyle =>
+      _text.titleSmall?.copyWith(
+        color: _colors.onSurface,
+        fontWeight: FontWeight.w600,
+      ) ??
+      TextStyle(
+        color: _colors.onSurface,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+      );
+
+  TextStyle get _fieldLabelStyle =>
+      _text.labelMedium?.copyWith(
+        color: _colors.onSurface,
+        fontWeight: FontWeight.w600,
+      ) ??
+      TextStyle(
+        color: _colors.onSurface,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+      );
+
+  TextStyle get _fieldTextStyle =>
+      _text.bodySmall?.copyWith(color: _colors.onSurface) ??
+      TextStyle(color: _colors.onSurface, fontSize: 12);
+
+  FieldDecoration _buildFieldDecoration(String hint) => FieldDecoration(
+    hintText: hint,
+    hintStyle: _text.bodySmall?.copyWith(
+      color: _colors.onSurface.withValues(alpha: 0.7),
+    ),
+    backgroundColor: Colors.transparent,
+    border: OutlineInputBorder(
+      borderSide: BorderSide(color: _colors.outline),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderSide: BorderSide(color: _colors.primary),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    suffixIcon: Icon(
+      Icons.arrow_drop_down,
+      color: _colors.onSurfaceVariant,
+      size: 18,
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    showClearIcon: false,
+  );
+
+  ChipDecoration _buildChipDecoration(Color accent) => ChipDecoration(
+    backgroundColor: accent.withValues(alpha: 0.18),
+    labelStyle:
+        _text.labelSmall?.copyWith(color: _colors.onSurface) ??
+        TextStyle(color: _colors.onSurface, fontSize: 11),
+    deleteIcon: Icon(
+      Icons.close,
+      size: 12,
+      color: _colors.onSurfaceVariant,
+    ),
+    borderRadius: BorderRadius.circular(8),
+    border: Border.all(color: accent.withValues(alpha: 0.5)),
+    wrap: true,
+    spacing: 2,
+    runSpacing: 2,
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+  );
+
+  DropdownDecoration _buildDropdownDecoration({required double maxHeight}) =>
+      DropdownDecoration(
+        backgroundColor: _colors.surfaceContainerHigh,
+        marginTop: 1,
+        maxHeight: maxHeight,
+        borderRadius: BorderRadius.circular(8),
+        elevation: 4,
+      );
+
+  SearchFieldDecoration _buildSearchDecoration() => SearchFieldDecoration(
+    hintText: 'Search...',
+    hintStyle: _text.bodySmall?.copyWith(
+      color: _colors.onSurface.withValues(alpha: 0.7),
+    ),
+    searchIcon: Icon(Icons.search, color: _colors.onSurfaceVariant, size: 16),
+    border: OutlineInputBorder(
+      borderSide: BorderSide(color: _colors.outline),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderSide: BorderSide(color: _colors.primary),
+      borderRadius: BorderRadius.circular(8),
+    ),
+  );
+
+  Widget _buildSectionDivider() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Divider(
+        height: 1,
+        thickness: 1,
+        color: _colors.outlineVariant.withValues(alpha: 0.8),
+      ),
+    );
+  }
+
+  Widget _buildCheckboxRow({
+    required bool value,
+    required ValueChanged<bool?>? onChanged,
+    required String label,
+    required String subtitle,
+    Widget? trailing,
+  }) {
+    final enabled = onChanged != null;
+    final disabledColor = _colors.onSurface.withValues(alpha: 0.38);
+    final labelStyle = _rowLabelStyle.copyWith(
+      color: enabled ? _colors.onSurface : disabledColor,
+    );
+    final subtitleStyle = _rowSubtitleStyle.copyWith(
+      color: enabled ? _colors.onSurface.withValues(alpha: 0.75) : disabledColor,
+    );
+
+    return InkWell(
+      onTap: enabled ? () => onChanged(!value) : null,
+      borderRadius: BorderRadius.circular(8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: Checkbox(
+                  value: value,
+                  onChanged: onChanged,
+                  activeColor: enabled ? _colors.primary : disabledColor,
+                  checkColor: enabled ? _colors.onPrimary : _colors.surface,
+                  fillColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.disabled)) {
+                      return states.contains(WidgetState.selected)
+                          ? disabledColor
+                          : Colors.transparent;
+                    }
+                    return states.contains(WidgetState.selected)
+                        ? _colors.primary
+                        : Colors.transparent;
+                  }),
+                  side: BorderSide(
+                    color: enabled ? _colors.outline : disabledColor,
+                  ),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: labelStyle),
+                    Text(subtitle, style: subtitleStyle),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                trailing,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ClipRect(
@@ -256,8 +624,7 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                                 SizedBox(width: 8),
                                 Text(
                                   'Filter Map',
-                                  style: TextStyle(
-                                    fontSize: 16,
+                                  style: _text.titleMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: _colors.onSurface,
                                   ),
@@ -289,54 +656,45 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
 
                 // Content
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(12),
+                  child: Scrollbar(
+                    controller: _scrollController,
+                    thumbVisibility: true,
+                    interactive: true,
+                    child: SingleChildScrollView(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.all(12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Horizontal Layers section
                         _buildLayersSection(),
 
-                        // Two-column layout: (Types + Classes) | Altitude
+                        // Stacked full-width airspace controls
                         // Always shown, indented, disabled when airspace is disabled
                         const SizedBox(height: 8),
                         Padding(
                           padding: const EdgeInsets.only(left: 24),
                           child: IgnorePointer(
-                            ignoring: !_airspaceEnabled,
+                            ignoring: !(_airspaceEnabled && _airspaceHasData),
                             child: Opacity(
-                              opacity: _airspaceEnabled ? 1.0 : 0.4,
+                              opacity: (_airspaceEnabled && _airspaceHasData)
+                                  ? 1.0
+                                  : 0.4,
                               child: Container(
                                 decoration: BoxDecoration(
                                   color: _colors.onSurface.withValues(alpha: 0.05),
-                                  borderRadius: BorderRadius.circular(4),
+                                  borderRadius: BorderRadius.circular(8),
                                   border: Border.all(color: _colors.onSurface.withValues(alpha: 0.1)),
                                 ),
                                 padding: const EdgeInsets.all(8),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
-                                    // Left column: Types and Classes stacked
-                                    Expanded(
-                                      flex: 7,  // Much wider column (78% width)
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                                        children: [
-                                          // Airspace Types
-                                          _buildTypesColumn(),
-                                          const SizedBox(height: 12),
-                                          // ICAO Classes
-                                          _buildClassesColumn(),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-
-                                    // Right column: Altitude
-                                    Expanded(
-                                      flex: 2,  // Narrower column (33% width)
-                                      child: _buildAltitudeColumn(),
-                                    ),
+                                    _buildTypesColumn(),
+                                    const SizedBox(height: 12),
+                                    _buildClassesColumn(),
+                                    const SizedBox(height: 12),
+                                    _buildAltitudeColumn(),
                                   ],
                                 ),
                               ),
@@ -344,6 +702,7 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                           ),
                         ),
                       ],
+                    ),
                     ),
                   ),
                 ),
@@ -361,71 +720,24 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
       children: [
         Tooltip(
           message: 'Toggle map layers to customize your view',
-          textStyle: TextStyle(color: _colors.onSurface, fontSize: 12),
+          textStyle: _text.bodySmall?.copyWith(color: _colors.onSurface),
           decoration: BoxDecoration(
             color: _colors.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(color: _colors.outlineVariant),
           ),
-          child: Text(
-            'Layers',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: _colors.onSurface,
-            ),
-          ),
+          child: Text('Layers', style: _sectionTitleStyle),
         ),
         const SizedBox(height: 8),
         // Row 1: Sites
-        InkWell(
-          onTap: () => setState(() {
-            _sitesEnabled = !_sitesEnabled;
+        _buildCheckboxRow(
+          value: _sitesEnabled,
+          onChanged: (value) => setState(() {
+            _sitesEnabled = value ?? true;
             _applyFiltersImmediately();
           }),
-          borderRadius: BorderRadius.circular(4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 20,
-                height: 20,
-                child: Checkbox(
-                  value: _sitesEnabled,
-                  onChanged: (value) => setState(() {
-                    _sitesEnabled = value ?? true;
-                    _applyFiltersImmediately();
-                  }),
-                  activeColor: _colors.primary,
-                  checkColor: _colors.onPrimary,
-                  fillColor: WidgetStateProperty.resolveWith((states) {
-                    return states.contains(WidgetState.selected)
-                        ? _colors.primary
-                        : Colors.transparent;
-                  }),
-                  side: BorderSide(color: _colors.outline),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Sites',
-                      style: TextStyle(color: _colors.onSurface, fontSize: 12),
-                    ),
-                    Text(
-                      'Paragliding Earth',
-                      style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 10),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          label: 'Sites',
+          subtitle: 'Paragliding Earth',
         ),
         // Forecast checkbox (indented, disabled when sites are disabled)
         const SizedBox(height: 4),
@@ -453,56 +765,16 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        _buildSectionDivider(),
         // Row 2: Weather
-        InkWell(
-          onTap: () => setState(() {
-            _weatherStationsEnabled = !_weatherStationsEnabled;
+        _buildCheckboxRow(
+          value: _weatherStationsEnabled,
+          onChanged: (value) => setState(() {
+            _weatherStationsEnabled = value ?? true;
             _applyFiltersImmediately();
           }),
-          borderRadius: BorderRadius.circular(4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 20,
-                height: 20,
-                child: Checkbox(
-                  value: _weatherStationsEnabled,
-                  onChanged: (value) => setState(() {
-                    _weatherStationsEnabled = value ?? true;
-                    _applyFiltersImmediately();
-                  }),
-                  activeColor: _colors.primary,
-                  checkColor: _colors.onPrimary,
-                  fillColor: WidgetStateProperty.resolveWith((states) {
-                    return states.contains(WidgetState.selected)
-                        ? _colors.primary
-                        : Colors.transparent;
-                  }),
-                  side: BorderSide(color: _colors.outline),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Weather Stations',
-                      style: TextStyle(color: _colors.onSurface, fontSize: 12),
-                    ),
-                    Text(
-                      'Current weather observations',
-                      style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 10),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          label: 'Weather Stations',
+          subtitle: 'Current weather observations',
         ),
         // Weather provider checkboxes (indented, disabled when stations disabled)
         const SizedBox(height: 4),
@@ -595,74 +867,70 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        // Row 3: Airspace
-        InkWell(
-          onTap: () {
-            final wasDisabled = !_airspaceEnabled;
-            setState(() {
-              _airspaceEnabled = !_airspaceEnabled;
-              _applyFiltersImmediately();
-            });
-            // Update controllers after enabling airspace so dropdowns reflect saved values
-            if (wasDisabled && _airspaceEnabled) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                _updateControllerSelections();
-              });
-            }
-          },
-          borderRadius: BorderRadius.circular(4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 20,
-                height: 20,
-                child: Checkbox(
-                  value: _airspaceEnabled,
-                  onChanged: (value) {
-                    final wasDisabled = !_airspaceEnabled;
-                    setState(() {
-                      _airspaceEnabled = value ?? true;
-                      _applyFiltersImmediately();
-                    });
-                    // Update controllers after enabling airspace so dropdowns reflect saved values
-                    if (wasDisabled && _airspaceEnabled) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        _updateControllerSelections();
-                      });
-                    }
-                  },
-                  activeColor: _colors.primary,
-                  checkColor: _colors.onPrimary,
-                  fillColor: WidgetStateProperty.resolveWith((states) {
-                    return states.contains(WidgetState.selected)
-                        ? _colors.primary
-                        : Colors.transparent;
-                  }),
-                  side: BorderSide(color: _colors.outline),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Airspace',
-                      style: TextStyle(color: _colors.onSurface, fontSize: 12),
+        _buildSectionDivider(),
+        if (!_loadingAirspaceCountries && _missingAirspaceCountries.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    onPressed: _downloadingMissingAirspace
+                        ? null
+                        : _downloadMissingAirspace,
+                    icon: const Icon(Icons.download, size: 16),
+                    label: Text(
+                      _downloadingMissingAirspace
+                          ? (_downloadStatus ?? 'Downloading airspace...')
+                          : _missingAirspaceLabel(),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    Text(
-                      'OpenAIP airspaces overlays',
-                      style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 10),
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      minimumSize: const Size.fromHeight(40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                if (_downloadingMissingAirspace) ...[
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(
+                      value: _downloadProgress.clamp(0.0, 1.0),
+                      minHeight: 4,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
+        // Row 3: Airspace
+        _buildCheckboxRow(
+          value: _airspaceEnabled && _airspaceHasData,
+          onChanged: _airspaceHasData
+              ? (value) {
+                  final wasDisabled = !_airspaceEnabled;
+                  setState(() {
+                    _airspaceEnabled = value ?? true;
+                    _applyFiltersImmediately();
+                  });
+                  // Update controllers after enabling airspace so dropdowns reflect saved values
+                  if (wasDisabled && _airspaceEnabled) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      _updateControllerSelections();
+                    });
+                  }
+                }
+              : null,
+          label: 'Airspace',
+          subtitle: _loadingAirspaceCountries
+              ? 'Checking airspace countries...'
+              : !_airspaceHasData
+              ? 'Download airspace data first'
+              : 'OpenAIP airspaces overlays',
         ),
         // Clip checkbox (indented, disabled when airspace is disabled)
         const SizedBox(height: 4),
@@ -672,10 +940,12 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
             value: _clippingEnabled,
             label: 'Clip',
             subtitle: 'Just the lowest layers',
-            onChanged: _airspaceEnabled ? (value) => setState(() {
-              _clippingEnabled = value ?? true;
-              _applyFiltersImmediately();
-            }) : null,
+            onChanged: _airspaceEnabled && _airspaceHasData
+                ? (value) => setState(() {
+                    _clippingEnabled = value ?? true;
+                    _applyFiltersImmediately();
+                  })
+                : null,
           ),
         ),
       ],
@@ -699,11 +969,7 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
           message: 'Exclude these Airspace Types from the airspace overlay',
           child: Text(
             'Exclude Airspace Types',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: _colors.onSurface,
-            ),
+            style: _fieldLabelStyle,
           ),
         ),
         const SizedBox(height: 4),
@@ -722,10 +988,13 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                     Expanded(
                       child: Text(
                         item.label,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: item.selected ? _colors.onSurface : _colors.onSurfaceVariant,
-                          fontWeight: item.selected ? FontWeight.w500 : FontWeight.normal,
+                        style: _fieldTextStyle.copyWith(
+                          color: item.selected
+                              ? _colors.onSurface
+                              : _colors.onSurface.withValues(alpha: 0.75),
+                          fontWeight: item.selected
+                              ? FontWeight.w500
+                              : FontWeight.normal,
                         ),
                       ),
                     ),
@@ -740,57 +1009,15 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
               ),
             );
           },
-          chipDecoration: ChipDecoration(
-            backgroundColor: _colors.primary.withValues(alpha: 0.2),
-            labelStyle: TextStyle(color: _colors.onSurface, fontSize: 9),
-            deleteIcon: Icon(Icons.close, size: 10, color: _colors.onSurfaceVariant),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _colors.primary.withValues(alpha: 0.5)),
-            wrap: true,
-            spacing: 2,
-            runSpacing: 2,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          ),
-          fieldDecoration: FieldDecoration(
-            hintText: 'Select types to hide',
-            hintStyle: TextStyle(color: _colors.onSurfaceVariant, fontSize: 10),
-            backgroundColor: Colors.transparent,
-            border: OutlineInputBorder(
-              borderSide: BorderSide(color: _colors.outline),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: _colors.primary),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            suffixIcon: Icon(Icons.arrow_drop_down, color: _colors.onSurfaceVariant, size: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            showClearIcon: false,
-          ),
-          dropdownDecoration: DropdownDecoration(
-            backgroundColor: _colors.surfaceContainerHigh,
-            marginTop: 1,
-            maxHeight: 280,
-            borderRadius: BorderRadius.circular(6),
-            elevation: 4,
-          ),
+          chipDecoration: _buildChipDecoration(_colors.primary),
+          fieldDecoration: _buildFieldDecoration('Select types to hide'),
+          dropdownDecoration: _buildDropdownDecoration(maxHeight: 280),
           dropdownItemDecoration: DropdownItemDecoration(
-            selectedBackgroundColor: _colors.primary.withValues(alpha: 0.3),
+            selectedBackgroundColor: _colors.primary.withValues(alpha: 0.2),
             selectedTextColor: _colors.onSurface,
-            textColor: _colors.onSurfaceVariant,
+            textColor: _colors.onSurface.withValues(alpha: 0.75),
           ),
-          searchDecoration: SearchFieldDecoration(
-            hintText: 'Search...',
-            searchIcon: Icon(Icons.search, color: _colors.onSurfaceVariant, size: 14),
-            border: OutlineInputBorder(
-              borderSide: BorderSide(color: _colors.outlineVariant),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: _colors.primary),
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
+          searchDecoration: _buildSearchDecoration(),
           onSelectionChange: (selectedItems) {
             // Convert to Map<String, bool> (true = hidden)
             final newTypes = Map<String, bool>.from(_airspaceTypes);
@@ -829,11 +1056,7 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
           message: 'Exclude these Airspace Classes from the airspace overlay',
           child: Text(
             'Exclude ICAO Classes',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: _colors.onSurface,
-            ),
+            style: _fieldLabelStyle,
           ),
         ),
         const SizedBox(height: 4),
@@ -852,10 +1075,13 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                     Expanded(
                       child: Text(
                         item.label,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: item.selected ? _colors.onSurface : _colors.onSurfaceVariant,
-                          fontWeight: item.selected ? FontWeight.w500 : FontWeight.normal,
+                        style: _fieldTextStyle.copyWith(
+                          color: item.selected
+                              ? _colors.onSurface
+                              : _colors.onSurface.withValues(alpha: 0.75),
+                          fontWeight: item.selected
+                              ? FontWeight.w500
+                              : FontWeight.normal,
                         ),
                       ),
                     ),
@@ -870,44 +1096,13 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
               ),
             );
           },
-          chipDecoration: ChipDecoration(
-            backgroundColor: _colors.tertiary.withValues(alpha: 0.2),
-            labelStyle: TextStyle(color: _colors.onSurface, fontSize: 9),
-            deleteIcon: Icon(Icons.close, size: 10, color: _colors.onSurfaceVariant),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _colors.tertiary.withValues(alpha: 0.5)),
-            wrap: true,
-            spacing: 2,
-            runSpacing: 2,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          ),
-          fieldDecoration: FieldDecoration(
-            hintText: 'Select classes to hide',
-            hintStyle: TextStyle(color: _colors.onSurfaceVariant, fontSize: 10),
-            backgroundColor: Colors.transparent,
-            border: OutlineInputBorder(
-              borderSide: BorderSide(color: _colors.outline),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: _colors.primary),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            suffixIcon: Icon(Icons.arrow_drop_down, color: _colors.onSurfaceVariant, size: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            showClearIcon: false,
-          ),
-          dropdownDecoration: DropdownDecoration(
-            backgroundColor: _colors.surfaceContainerHigh,
-            marginTop: 1,
-            maxHeight: 240,
-            borderRadius: BorderRadius.circular(6),
-            elevation: 4,
-          ),
+          chipDecoration: _buildChipDecoration(_colors.tertiary),
+          fieldDecoration: _buildFieldDecoration('Select classes to hide'),
+          dropdownDecoration: _buildDropdownDecoration(maxHeight: 240),
           dropdownItemDecoration: DropdownItemDecoration(
-            selectedBackgroundColor: _colors.tertiary.withValues(alpha: 0.3),
+            selectedBackgroundColor: _colors.tertiary.withValues(alpha: 0.2),
             selectedTextColor: _colors.onSurface,
-            textColor: _colors.onSurfaceVariant,
+            textColor: _colors.onSurface.withValues(alpha: 0.75),
           ),
           onSelectionChange: (selectedItems) {
             // Convert to Map<String, bool> (true = hidden)
@@ -930,103 +1125,72 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
     );
   }
 
+  String _formatAltitude(double feet) {
+    final text = feet.round().toString();
+    final buffer = StringBuffer();
+    for (var i = 0; i < text.length; i++) {
+      if (i > 0 && (text.length - i) % 3 == 0) buffer.write(',');
+      buffer.write(text[i]);
+    }
+    return '$buffer ft';
+  }
+
   Widget _buildAltitudeColumn() {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4), // Reduced from 8 to 4
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-        Tooltip(
-          message: 'Exclude airspace with lower altitude above this elevation (in feet)',
-          child: Text(
-            'Elevation',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: _colors.onSurface,
+    final altitudeLabel = _formatAltitude(_maxAltitudeFt);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Tooltip(
+                message:
+                    'Exclude airspace with lower altitude above this elevation (in feet)',
+                child: Text('Elevation', style: _fieldLabelStyle),
+              ),
+            ),
+            Text(
+              altitudeLabel,
+              style: _text.labelMedium?.copyWith(
+                color: _colors.onSurface,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+        SliderTheme(
+          data: SliderThemeData(
+            trackHeight: 3,
+            thumbColor: _colors.primary,
+            activeTrackColor: _colors.primary,
+            inactiveTrackColor: _colors.outlineVariant,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            tickMarkShape: const RoundSliderTickMarkShape(tickMarkRadius: 1),
+            activeTickMarkColor: _colors.primary,
+            inactiveTickMarkColor: _colors.outlineVariant,
+            valueIndicatorColor: _colors.inverseSurface,
+            valueIndicatorTextStyle: _text.labelSmall?.copyWith(
+              color: _colors.onInverseSurface,
             ),
           ),
-        ),
-        const SizedBox(height: 4),
-        SizedBox(
-          height: 144,
-          child: Row(
-            children: [
-              // Labels on the left
-              Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('30k', style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 8)),
-                  Text('20k', style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 8)),
-                  Text('10k', style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 8)),
-                  Text('0', style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 8)),
-                ],
-              ),
-              const SizedBox(width: 2), // Reduced from 4 to 2
-              // Vertical slider
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.zero, // Remove padding to align slider with labels
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      return Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          RotatedBox(
-                            quarterTurns: 3,
-                            child: SliderTheme(
-                              data: SliderThemeData(
-                                trackHeight: 2,
-                                thumbColor: _colors.primary,
-                                activeTrackColor: _colors.primary,
-                                inactiveTrackColor: _colors.outlineVariant,
-                                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 0),
-                                overlayShape: const RoundSliderOverlayShape(overlayRadius: 0),
-                                tickMarkShape: const RoundSliderTickMarkShape(tickMarkRadius: 1),
-                                activeTickMarkColor: _colors.primary,
-                                inactiveTickMarkColor: _colors.onSurfaceVariant,
-                              ),
-                              child: SizedBox(
-                                width: constraints.maxHeight, // Use the actual available height
-                                child: Slider(
-                                  value: _maxAltitudeFt,
-                                  min: 0,
-                                  max: 30000,
-                                  onChanged: (value) {
-                                    setState(() {
-                                      _maxAltitudeFt = value;
-                                      _applyFiltersDebounced();
-                                    });
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(width: 2), // Reduced from 4 to 2
-              // Current value display
-              SizedBox(
-                width: 25,
-                child: Text(
-                  '${(_maxAltitudeFt / 1000).toStringAsFixed(0)} k',
-                  style: TextStyle(
-                    color: _colors.onSurface,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
+          child: Slider(
+            value: _maxAltitudeFt,
+            min: 0,
+            max: 30000,
+            divisions: 30,
+            label: altitudeLabel,
+            semanticFormatterCallback: (value) =>
+                '${value.round()} feet',
+            onChanged: (value) {
+              setState(() {
+                _maxAltitudeFt = value;
+                _applyFiltersDebounced();
+              });
+            },
           ),
         ),
       ],
-      ),
     );
   }
 
@@ -1039,23 +1203,21 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
         children: [
           Text(
             'Model',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-              color: _colors.onSurfaceVariant,
+            style: _fieldLabelStyle.copyWith(
+              color: _colors.onSurface.withValues(alpha: 0.75),
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
               color: Colors.transparent,
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(8),
               border: Border.all(color: _colors.outline),
             ),
             child: Text(
               'Loading...',
-              style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 10),
+              style: _fieldTextStyle,
             ),
           ),
         ],
@@ -1067,34 +1229,32 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
       children: [
         Text(
           'Model',
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w500,
-            color: _colors.onSurfaceVariant,
+          style: _fieldLabelStyle.copyWith(
+            color: _colors.onSurface.withValues(alpha: 0.75),
           ),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 4),
         IntrinsicWidth(
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
               color: Colors.transparent,
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(8),
               border: Border.all(color: _colors.outline),
             ),
             child: DropdownButton<WeatherModel>(
               value: _selectedWeatherModel!,
               underline: Container(),
               dropdownColor: _colors.surfaceContainerHigh,
-              style: TextStyle(color: _colors.onSurface, fontSize: 10),
-              icon: Icon(Icons.arrow_drop_down, color: _colors.onSurfaceVariant, size: 16),
+              style: _fieldTextStyle,
+              icon: Icon(Icons.arrow_drop_down, color: _colors.onSurfaceVariant, size: 18),
               isDense: true,
             // Customize selected item display (collapsed state)
             selectedItemBuilder: (BuildContext context) {
               return WeatherModel.values.map((model) {
                 return Text(
                   model.displayName,
-                  style: TextStyle(fontSize: 10, color: _colors.onSurface),
+                  style: _fieldTextStyle,
                   overflow: TextOverflow.ellipsis,
                 );
               }).toList();
@@ -1109,11 +1269,16 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                   children: [
                     Text(
                       model.displayName,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                      style: _text.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: _colors.onSurface,
+                      ),
                     ),
                     Text(
                       model.description,
-                      style: TextStyle(fontSize: 9, color: _colors.onSurfaceVariant),
+                      style: _text.labelSmall?.copyWith(
+                        color: _colors.onSurface.withValues(alpha: 0.75),
+                      ),
                       overflow: TextOverflow.ellipsis,
                       maxLines: 2,
                     ),
@@ -1154,6 +1319,7 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
     _debounceTimer?.cancel();
     _typesController.dispose();
     _classesController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -1188,58 +1354,18 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
     widget.onApply(_sitesEnabled, _airspaceEnabled, _forecastEnabled, _weatherStationsEnabled, _metarEnabled, _nwsEnabled, _openWindMapEnabled, _ffvlEnabled, _bomEnabled, _wundergroundPwsEnabled, _holfuyEnabled, _airspaceTypes, _icaoClasses, _maxAltitudeFt, _clippingEnabled);
   }
 
-  /// Build a provider checkbox widget
+  /// Build a provider checkbox widget.
   Widget _buildProviderCheckbox({
     required bool value,
     required String label,
     required String subtitle,
     required ValueChanged<bool?>? onChanged,
   }) {
-    return InkWell(
-      onTap: onChanged != null ? () => onChanged(!value) : null,
-      borderRadius: BorderRadius.circular(4),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 16,
-              height: 16,
-              child: Checkbox(
-                value: value,
-                onChanged: onChanged,
-                activeColor: _colors.primary,
-                checkColor: _colors.onPrimary,
-                fillColor: WidgetStateProperty.resolveWith((states) {
-                  return states.contains(WidgetState.selected)
-                      ? _colors.primary
-                      : Colors.transparent;
-                }),
-                side: BorderSide(color: _colors.outline),
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(color: _colors.onSurface, fontSize: 11),
-                  ),
-                  Text(
-                    subtitle,
-                    style: TextStyle(color: _colors.onSurfaceVariant, fontSize: 9),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    return _buildCheckboxRow(
+      value: value,
+      onChanged: onChanged,
+      label: label,
+      subtitle: subtitle,
     );
   }
 
