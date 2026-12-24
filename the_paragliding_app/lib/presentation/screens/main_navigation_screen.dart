@@ -160,6 +160,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             // A site name in the forecast opens the site page. A favourite
             // toggled there must reach the Sites tab, which owns favorites.
             onDataChanged: _refreshNearbySites,
+            onRefreshAllTabs: refreshAllTabs,
           )),
           _buildTab(2, () => FlightListScreen(
             key: _flightListKey,
