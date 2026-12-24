@@ -118,6 +118,8 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
   String? _downloadStatus;
   bool _loadingAirspaceCountries = true;
 
+  static const double _defaultMaxAltitudeFt = 10000;
+
   bool get _airspaceHasData => _airspaceDataAvailable;
 
   // Dynamic generation of all airspace types from enum
@@ -620,10 +622,10 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.tune, color: _colors.primary, size: 20),
+                                Icon(Icons.filter_list, color: _colors.primary, size: 20),
                                 SizedBox(width: 8),
                                 Text(
-                                  'Filter Map',
+                                  'Map Filters',
                                   style: _text.titleMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: _colors.onSurface,
@@ -634,20 +636,29 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
                           ),
                         ),
                       ),
+                      TextButton(
+                        key: const ValueKey('map_filters_reset'),
+                        onPressed: _resetFilters,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                        ),
+                        child: const Text('Reset Filters'),
+                      ),
                       IconButton(
                         tooltip: 'Close Map Filters',
                         onPressed: widget.onClose ?? () => Navigator.of(context).pop(),
                         icon: Icon(Icons.close, color: _colors.onSurfaceVariant, size: 20),
                         iconSize: 20,
                         padding: EdgeInsets.zero,
-                        visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints.tightFor(
-                          width: 32,
-                          height: 32,
+                          width: 48,
+                          height: 48,
                         ),
                         style: IconButton.styleFrom(
-                          minimumSize: const Size(32, 32),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(48, 48),
+                          tapTargetSize: MaterialTapTargetSize.padded,
                         ),
                       ),
                     ],
@@ -939,7 +950,7 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
           child: _buildProviderCheckbox(
             value: _clippingEnabled,
             label: 'Clip',
-            subtitle: 'Just the lowest layers',
+            subtitle: 'Clip upper layers to just show the lowest layer?',
             onChanged: _airspaceEnabled && _airspaceHasData
                 ? (value) => setState(() {
                     _clippingEnabled = value ?? true;
@@ -1249,6 +1260,7 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
               style: _fieldTextStyle,
               icon: Icon(Icons.arrow_drop_down, color: _colors.onSurfaceVariant, size: 18),
               isDense: true,
+              menuWidth: 320,
             // Customize selected item display (collapsed state)
             selectedItemBuilder: (BuildContext context) {
               return WeatherModel.values.map((model) {
@@ -1327,6 +1339,50 @@ class _MapFilterDialogState extends State<MapFilterDialog> {
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 500), () {
       _applyFiltersImmediately();
+    });
+  }
+
+  Future<void> _resetFilters() async {
+    _debounceTimer?.cancel();
+    final modelChanged = _selectedWeatherModel != WeatherModel.bestMatch;
+    setState(() {
+      _sitesEnabled = true;
+      _airspaceEnabled = true;
+      _forecastEnabled = true;
+      _weatherStationsEnabled = true;
+      _metarEnabled = true;
+      _nwsEnabled = true;
+      _openWindMapEnabled = true;
+      _ffvlEnabled = true;
+      _bomEnabled = true;
+      _wundergroundPwsEnabled = true;
+      _holfuyEnabled = true;
+      _maxAltitudeFt = _defaultMaxAltitudeFt;
+      _clippingEnabled = true;
+      _selectedWeatherModel = WeatherModel.bestMatch;
+      _airspaceTypes = {
+        for (final type in AirspaceType.values)
+          type.abbreviation: type.isHiddenByDefault,
+      };
+      _icaoClasses = {
+        for (final icaoClass in IcaoClass.values)
+          icaoClass.abbreviation: icaoClass.isHiddenByDefault,
+      };
+    });
+    await PreferencesHelper.setWeatherForecastModel(
+      PreferencesHelper.defaultWeatherForecastModel,
+    );
+    if (modelChanged) {
+      WeatherService.instance.clearCache();
+      LoggingService.structured('WEATHER_MODEL_CHANGED', {
+        'model': WeatherModel.bestMatch.displayName,
+        'api_value': WeatherModel.bestMatch.apiValue,
+      });
+    }
+    LoggingService.action('MapFilter', 'filters_reset');
+    _applyFiltersImmediately();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updateControllerSelections();
     });
   }
 

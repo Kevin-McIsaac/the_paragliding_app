@@ -66,6 +66,9 @@ class FavoriteRow {
   const FavoriteRow(this.site, {this.isNested = false});
 }
 
+/// Actions that are not a site in the Favorites menu.
+enum _FavoritesMenuAction { findSites }
+
 /// What one weather-provider progress event means for the map's loading
 /// overlay.
 ///
@@ -2346,6 +2349,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
     );
     final screenWidth = MediaQuery.sizeOf(context).width;
     final mapFilterPanelWidth = screenWidth > 350 ? 320.0 : screenWidth * 0.9;
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sites'),
@@ -2362,20 +2366,17 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
           ),
         ),
         actions: [
-          // Favorites PopupMenuButton
-          PopupMenuButton<ParaglidingSite>(
+          PopupMenuButton<Object>(
             icon: const Icon(Icons.favorite),
             tooltip: 'Favorites',
-            enabled: !_activeLoadingOperations.contains(
-              LoadingOperation.favorites,
-            ),
             onOpened: _loadFavorites,
             itemBuilder: (context) {
+              final menuColors = Theme.of(context).colorScheme;
               if (_activeLoadingOperations.contains(
                 LoadingOperation.favorites,
               )) {
                 return [
-                  const PopupMenuItem(
+                  const PopupMenuItem<Object>(
                     enabled: false,
                     child: Row(
                       children: [
@@ -2385,7 +2386,7 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
                         SizedBox(width: 12),
-                        Text('Loading favorites...'),
+                        Text('Loading Favorites...'),
                       ],
                     ),
                   ),
@@ -2394,65 +2395,121 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
 
               if (_favoriteRows.isEmpty) {
                 return [
-                  const PopupMenuItem(
+                  const PopupMenuItem<Object>(
                     enabled: false,
-                    child: Text('No favorites yet'),
+                    child: Text('No Favorites Yet'),
+                  ),
+                  const PopupMenuItem<Object>(
+                    value: _FavoritesMenuAction.findSites,
+                    child: Row(
+                      children: [
+                        Icon(Icons.search, size: 18),
+                        SizedBox(width: 8),
+                        Text('Find Sites on the Map'),
+                      ],
+                    ),
                   ),
                 ];
               }
 
-              return _favoriteRows.map((row) {
-                final site = row.site;
-                String distanceText = '';
-                if (_userPosition != null) {
-                  final distance = Geolocator.distanceBetween(
-                    _userPosition!.latitude,
-                    _userPosition!.longitude,
-                    site.latitude,
-                    site.longitude,
-                  );
-                  distanceText = ' • ${_formatDistance(distance)}';
-                }
-
-                return PopupMenuItem<ParaglidingSite>(
-                  value: site,
-                  child: Padding(
-                    // Indent says which launch the landing above it serves.
-                    padding: EdgeInsets.only(left: row.isNested ? 20 : 0),
-                    child: Row(
-                      children: [
-                        // Asked of the same helper the map and the legend use,
-                        // rather than naming a glyph here - a landing is a
-                        // windsock in one place or it drifts.
-                        SiteMarkerUtils.siteSymbol(
-                          site.siteType,
-                          color: Colors.blue,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            '${site.name}$distanceText',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
+              return [
+                PopupMenuItem<Object>(
+                  enabled: false,
+                  height: 36,
+                  child: Text(
+                    'Favorites (${_favoriteRows.length})',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: menuColors.onSurfaceVariant,
                     ),
                   ),
-                );
-              }).toList();
+                ),
+                ..._favoriteRows.map((row) {
+                  final site = row.site;
+                  final distance = _userPosition == null
+                      ? null
+                      : Geolocator.distanceBetween(
+                          _userPosition!.latitude,
+                          _userPosition!.longitude,
+                          site.latitude,
+                          site.longitude,
+                        );
+
+                  return PopupMenuItem<Object>(
+                    value: site,
+                    child: Padding(
+                      // Indent says which launch the landing above it serves.
+                      padding: EdgeInsets.only(left: row.isNested ? 20 : 0),
+                      child: Row(
+                        children: [
+                          // Asked of the same helper the map and the legend use,
+                          // rather than naming a glyph here - a landing is a
+                          // windsock in one place or it drifts.
+                          SiteMarkerUtils.siteSymbol(
+                            site.siteType,
+                            color: Colors.blue,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              site.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (distance != null) ...[
+                            const SizedBox(width: 12),
+                            Text(
+                              _formatDistance(distance),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(color: menuColors.onSurfaceVariant),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ];
             },
-            onSelected: _onFavoriteSelected,
+            onSelected: (value) {
+              if (value == _FavoritesMenuAction.findSites) {
+                _searchFocusNode.requestFocus();
+                return;
+              }
+              if (value is ParaglidingSite) {
+                _onFavoriteSelected(value);
+              }
+            },
           ),
           IconButton(
             tooltip: 'Live Pilots',
+            isSelected: _showLivePilotsPanel,
             onPressed: _toggleLivePilotsPanel,
             icon: const Icon(Icons.paragliding),
+            style: IconButton.styleFrom(
+              backgroundColor: _showLivePilotsPanel
+                  ? colors.secondaryContainer
+                  : null,
+              foregroundColor: _showLivePilotsPanel
+                  ? colors.onSecondaryContainer
+                  : null,
+            ),
           ),
           IconButton(
             tooltip: 'Map Filters',
+            isSelected: _showMapFilterPanel,
             onPressed: _toggleMapFilterPanel,
             icon: const Icon(Icons.filter_list),
+            style: IconButton.styleFrom(
+              backgroundColor: _showMapFilterPanel
+                  ? colors.secondaryContainer
+                  : null,
+              foregroundColor: _showMapFilterPanel
+                  ? colors.onSecondaryContainer
+                  : null,
+            ),
           ),
           MapProviderMenuButton(
             selectedMapProvider:

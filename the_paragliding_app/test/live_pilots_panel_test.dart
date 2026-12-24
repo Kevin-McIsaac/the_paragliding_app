@@ -166,13 +166,13 @@ void main() {
 
     expect(find.text('Live Pilots'), findsOneWidget);
     await _openHeaderMenu(tester);
-    expect(find.text('Live pilots'), findsOneWidget);
-    expect(find.text('Search radius (100 km)'), findsOneWidget);
-    expect(find.text('Select all'), findsOneWidget);
-    expect(find.text('How to read this'), findsOneWidget);
+    expect(find.text('Show Live Pilots'), findsOneWidget);
+    expect(find.text('Search Radius (100 km)'), findsOneWidget);
+    expect(find.text('Track All Nearby Pilots'), findsOneWidget);
+    expect(find.text('How to Read Live Pilots'), findsOneWidget);
     expect(find.text('Add pilot'), findsNothing);
     expect(find.byType(FloatingActionButton), findsNothing);
-    expect(find.text('Live pilots are off'), findsNothing);
+    expect(find.text('Live Pilots Are Off'), findsNothing);
   });
 
   testWidgets('overflow menu fits the phone width and opens the help sheet', (
@@ -190,7 +190,7 @@ void main() {
     await _pumpUntilFound(tester, find.text('Live Pilots'));
 
     await _openHeaderMenu(tester);
-    await tester.tap(find.text('How to read this'));
+    await tester.tap(find.text('How to Read Live Pilots'));
     await tester.pumpAndSettle();
 
     expect(find.text('How to read Live Pilots'), findsOneWidget);
@@ -256,7 +256,7 @@ void main() {
   });
 
   testWidgets(
-    'Select all chooses live pilots inside the radius and Deselect all clears them',
+    'Track All Nearby Pilots tracks pilots inside the radius and Clear Tracked Pilots clears them',
     (tester) async {
       final center = ValueNotifier<LatLng?>(const LatLng(47.0, 11.0));
       addTearDown(center.dispose);
@@ -274,11 +274,11 @@ void main() {
       await _pumpUntilFound(tester, find.textContaining('Alpha'));
 
       await _openHeaderMenu(tester);
-      expect(find.text('Select all'), findsOneWidget);
-      await tester.tap(find.text('Select all'));
+      expect(find.text('Track All Nearby Pilots'), findsOneWidget);
+      await tester.tap(find.text('Track All Nearby Pilots'));
       await _pumpUntilFound(tester, find.text('Selected pilots (2)'));
       await _openHeaderMenu(tester);
-      expect(find.text('Deselect all'), findsOneWidget);
+      expect(find.text('Clear Tracked Pilots'), findsOneWidget);
 
       var filters = await tester.runAsync(
         () => DatabaseService.instance.getTrackedPilots(),
@@ -286,10 +286,10 @@ void main() {
       expect(filters, hasLength(2));
       expect(filters!.map((pilot) => pilot.skyLinesUserId).toSet(), {2, 3});
 
-      await tester.tap(find.text('Deselect all'));
+      await tester.tap(find.text('Clear Tracked Pilots'));
       await _pumpUntilGone(tester, find.text('Selected pilots (2)'));
       await _openHeaderMenu(tester);
-      expect(find.text('Select all'), findsOneWidget);
+      expect(find.text('Track All Nearby Pilots'), findsOneWidget);
 
       filters = await tester.runAsync(
         () => DatabaseService.instance.getTrackedPilots(),
@@ -568,7 +568,7 @@ void main() {
     expect(filters, isEmpty);
   });
 
-  testWidgets('search adds and Deselect all clears a filtered pilot', (
+  testWidgets('search adds and Clear Tracked Pilots clears a filtered pilot', (
     tester,
   ) async {
     final center = ValueNotifier<LatLng?>(const LatLng(47.0, 11.0));
@@ -601,11 +601,11 @@ void main() {
     expect(find.textContaining('Test Pilot'), findsOneWidget);
 
     await _openHeaderMenu(tester);
-    expect(find.text('Deselect all'), findsOneWidget);
-    await tester.tap(find.text('Deselect all'));
+    expect(find.text('Clear Tracked Pilots'), findsOneWidget);
+    await tester.tap(find.text('Clear Tracked Pilots'));
     await _pumpUntilGone(tester, find.text('Selected pilots (1)'));
     await _openHeaderMenu(tester);
-    expect(find.text('Select all'), findsOneWidget);
+    expect(find.text('Track All Nearby Pilots'), findsOneWidget);
 
     filters = await tester.runAsync(
       () => DatabaseService.instance.getTrackedPilots(),
@@ -765,13 +765,13 @@ void main() {
     await _pumpUntilFound(tester, find.text('No live pilots within 100 km'));
 
     await _openHeaderMenu(tester);
-    expect(find.text('Search radius (100 km)'), findsOneWidget);
-    await tester.tap(find.text('Live pilots'));
+    expect(find.text('Search Radius (100 km)'), findsOneWidget);
+    await tester.tap(find.text('Show Live Pilots'));
     await tester.pumpAndSettle();
     expect(enabledValue, isFalse);
 
     await _openHeaderMenu(tester);
-    await tester.tap(find.text('Search radius (100 km)'));
+    await tester.tap(find.text('Search Radius (100 km)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('200 km'));
     await tester.pumpAndSettle();
@@ -790,6 +790,6 @@ void main() {
         enabled: false,
       ),
     );
-    await _pumpUntilFound(tester, find.text('Live pilots are off'));
+    await _pumpUntilFound(tester, find.text('Live Pilots Are Off'));
   });
 }
