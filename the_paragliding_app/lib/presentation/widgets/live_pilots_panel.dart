@@ -251,6 +251,7 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
     final canSelect = !_loadingFilters && _filtersError == null;
     final radiusLabel = _radiusLabel();
     return MenuAnchor(
+      alignmentOffset: const Offset(32, 0),
       builder: (context, controller, child) {
         return IconButton(
           key: const ValueKey('live_pilots_header_menu'),
@@ -264,10 +265,10 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
           },
           icon: const Icon(Icons.more_vert, size: 18),
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+          constraints: const BoxConstraints.tightFor(width: 36, height: 36),
           style: IconButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            tapTargetSize: MaterialTapTargetSize.padded,
+            minimumSize: const Size(36, 36),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
         );
       },
@@ -338,18 +339,6 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
         builder: (context) => const LivePilotHelpSheet(),
       ),
     );
-  }
-
-  Future<void> _toggleUserAndSelect(SkyLinesUser user) async {
-    if (_filterFor(user.id) != null) {
-      widget.onPilotSelected(user.id);
-      return;
-    }
-    await _toggleUser(user);
-    if (!mounted) return;
-    if (_filterFor(user.id) != null) {
-      widget.onPilotSelected(user.id);
-    }
   }
 
   Future<void> _clearFilter() async {
@@ -574,7 +563,7 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 0, 2),
+                  padding: const EdgeInsets.fromLTRB(8, 8, 0, 2),
                   child: Row(
                     children: [
                       Expanded(
@@ -584,7 +573,9 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
                             fit: BoxFit.scaleDown,
                             child: Text(
                               'Live Pilots',
-                              style: theme.textTheme.titleMedium,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
@@ -597,12 +588,12 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
                         iconSize: 20,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints.tightFor(
-                          width: 48,
-                          height: 48,
+                          width: 36,
+                          height: 36,
                         ),
                         style: IconButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          tapTargetSize: MaterialTapTargetSize.padded,
+                          minimumSize: const Size(36, 36),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                       ),
                     ],
@@ -720,34 +711,18 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
     final nearbyRows = _nearbyRows(distanceReference, center, liveById);
     final children = <Widget>[];
 
-    if (_filters.isNotEmpty) {
-      children.add(_sectionHeader('Selected pilots (${selectedRows.length})'));
+    children.add(_sectionHeader('Selected pilots (${selectedRows.length})'));
+    if (selectedRows.isEmpty) {
+      children.add(_sectionMessage(theme, 'No pilots'));
+    } else {
       children.addAll(_rowWidgets(selectedRows));
     }
 
-    if (nearbyRows.isNotEmpty) {
-      if (_filters.isNotEmpty) {
-        children.add(_sectionHeader('Other live pilots'));
-      }
-      children.addAll(_rowWidgets(nearbyRows));
-    } else if (_filters.isEmpty) {
-      children.add(
-        _PanelMessage(
-          icon: Icons.people_outline,
-          title: 'No live pilots within ${_radiusLabel()}',
-          message: 'Search SkyLines to choose pilots.',
-        ),
-      );
+    children.add(_sectionHeader('Other live pilots'));
+    if (nearbyRows.isEmpty) {
+      children.add(_sectionMessage(theme, 'No pilots'));
     } else {
-      children.add(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-          child: Text(
-            'No other live pilots within ${_radiusLabel()}.',
-            style: theme.textTheme.bodySmall,
-          ),
-        ),
-      );
+      children.addAll(_rowWidgets(nearbyRows));
     }
 
     return ListView(
@@ -760,6 +735,13 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
       child: Text(title, style: Theme.of(context).textTheme.labelLarge),
+    );
+  }
+
+  Widget _sectionMessage(ThemeData theme, String message) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+      child: Text(message, style: theme.textTheme.bodySmall),
     );
   }
 
@@ -787,14 +769,13 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
     final name = row.descriptor.name;
     final isSelected =
         skylineId != null && skylineId == widget.selectedPilotId;
+    final showPathButton = filter != null;
     VoidCallback? onShowPath;
-    if (isSelected) {
-      onShowPath = widget.onPilotSelectionCleared;
-    } else if (row.canSelect && skylineId != null) {
-      if (filter != null) {
+    if (showPathButton) {
+      if (isSelected) {
+        onShowPath = widget.onPilotSelectionCleared;
+      } else if (row.canSelect && skylineId != null) {
         onShowPath = () => widget.onPilotSelected(skylineId);
-      } else if (user != null) {
-        onShowPath = () => _toggleUserAndSelect(user);
       }
     }
     final bearing = row.descriptor.bearingDegrees;
@@ -903,37 +884,38 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
                                         MaterialTapTargetSize.shrinkWrap,
                                   ),
                                 ),
-                                IconButton(
-                                  key: ValueKey('live_pilot_show_path_$skylineId'),
-                                  tooltip: isSelected ? 'Hide path' : 'Show path',
-                                  onPressed: busy ? null : onShowPath,
-                                  isSelected: isSelected,
-                                  icon: const Icon(
-                                    Icons.visibility,
-                                    size: 18,
-                                    color: livePilotAccent,
-                                  ),
-                                  selectedIcon: const Icon(
-                                    Icons.visibility,
-                                    size: 18,
-                                    color: Colors.white,
-                                  ),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints.tightFor(
-                                    width: 32,
-                                    height: 18,
-                                  ),
-                                  style: IconButton.styleFrom(
+                                if (showPathButton)
+                                  IconButton(
+                                    key: ValueKey('live_pilot_show_path_$skylineId'),
+                                    tooltip: isSelected ? 'Hide path' : 'Show path',
+                                    onPressed: busy ? null : onShowPath,
+                                    isSelected: isSelected,
+                                    icon: const Icon(
+                                      Icons.visibility,
+                                      size: 18,
+                                      color: livePilotAccent,
+                                    ),
+                                    selectedIcon: const Icon(
+                                      Icons.visibility,
+                                      size: 18,
+                                      color: Colors.white,
+                                    ),
                                     padding: EdgeInsets.zero,
-                                    minimumSize: const Size(32, 18),
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    backgroundColor: isSelected
-                                        ? livePilotAccent
-                                        : null,
-                                    shape: const CircleBorder(),
+                                    constraints: const BoxConstraints.tightFor(
+                                      width: 32,
+                                      height: 18,
+                                    ),
+                                    style: IconButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      minimumSize: const Size(32, 18),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      backgroundColor: isSelected
+                                          ? livePilotAccent
+                                          : null,
+                                      shape: const CircleBorder(),
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           ],
