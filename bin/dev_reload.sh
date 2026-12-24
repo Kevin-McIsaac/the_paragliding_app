@@ -21,7 +21,8 @@ fi
 
 pid="$(cat "$PID_FILE")"
 if ! kill -0 "$pid" 2>/dev/null; then
-  echo "ERROR: no process $pid - the app is not running (stale pid file)" >&2
+  echo "ERROR: no process $pid - the app is not running, or the sandbox hides its PID." >&2
+  echo "       For an app started with bin/dev_supervise.sh, use: bin/dev_control.sh reload|restart" >&2
   exit 1
 fi
 

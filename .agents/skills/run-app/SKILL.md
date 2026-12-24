@@ -39,12 +39,14 @@ implementation, so 3D screens show a "3D Map Not Available" placeholder on deskt
 > |---|---|---|
 > | `cannot open display: :0` | the sandbox, hiding X11 | use the Wayland socket, then escalate once |
 > | `Network is unreachable` | the network, not the sandbox | check the phone or the host route |
-> | `flutter pid N is not visible` | the sandbox PID namespace, or the app died with a previous call | check `dev_data/flutter.log`; if the log stops at startup, restart with 2a |
+> | `flutter pid N is not visible` | the sandbox PID namespace, or the app died with a previous call | use 2a (`dev_supervise.sh`, `dev_screenshot.sh`, `dev_control.sh`); check `dev_data/flutter.log` for the exited marker |
 > | `No route to host` | genuinely the network | phone asleep or off Wi-Fi — see below |
 >
 > The sandbox runs in its own PID namespace, so a healthy app's pid is invisible inside
-> it and `kill -0` fails exactly as it would for a dead one. Check the log marker before
-> you declare the app dead.
+> it and `kill -0` fails exactly as it would for a dead one. Do not use the pid file as a
+> liveness test there. `bin/dev_screenshot.sh` works through the VM service URL in the log,
+> and 2a's supervisor sends hot reload/restart from the app's own namespace. Check the log
+> marker before you declare the app dead.
 >
 > **A detached app dies with the tool call.** DSH runs each command in a short-lived
 > `systemd-run --user --scope` unit. The scope teardown kills every process in its
@@ -75,8 +77,37 @@ fast with the real error and the tail of the log. In a human terminal, use it fr
 
 ### 2a. Agents: start it as a managed background job
 
-Run the **blocking** command in a harness background job, and keep that job alive for the
-session. Do not pass `--background`.
+**In the workspace sandbox, use the supervisor.** Start this in a harness background job
+and keep that job alive for the session:
+
+```bash
+export PATH="$HOME/flutter/bin:$HOME/android-sdk/platform-tools:$PATH" \
+       ANDROID_HOME="$HOME/android-sdk" ANDROID_SDK_ROOT="$HOME/android-sdk" \
+       XDG_CONFIG_HOME=/tmp/flutter-config XDG_DATA_HOME=/tmp/flutter-data \
+       FLUTTER_SUPPRESS_ANALYTICS=true
+exec bin/dev_supervise.sh
+```
+
+Call it with `run_in_background: true` and no escalation. The supervisor starts
+`bin/dev_run.sh --background`, then reads commands from `dev_data/flutter.control`.
+It sends every signal from the app's own PID namespace, so the signal arrives.
+
+- **Hot reload / restart:** `bin/dev_control.sh reload` or `bin/dev_control.sh restart`
+  from any sandbox call. The script writes to the FIFO and waits for the new flutter log
+  line. A restart also waits for `App startup completed`. A compile error exits 1.
+- **Screenshots:** `bin/dev_screenshot.sh` works from any sandbox call. It reads the VM
+  service URL from the log, so a hidden PID does not block it.
+- **Wait for readiness** on `A Dart VM Service on Linux is available at:` in
+  `dev_data/flutter.log` and `app ready` in `dev_data/flutter.control.log`.
+- **Stop it with `job_kill`.** The app is in the job's cgroup and stops with it. Never use
+  a broad `pkill -f`: the pattern also matches the tool's own `bash -c` command line,
+  and that kills your shell (exit 143).
+- `bin/dev_reload.sh` and `bin/dev_input.sh` still signal or check the PID directly.
+  They need `danger-full-access`; use `dev_control.sh` for reload and restart.
+
+**Outside the sandbox** (or when you need `dev_input.sh`), the older method still works:
+run the blocking command in a harness background job with
+`sandbox_permissions: "danger-full-access"` and keep it alive for the session:
 
 ```bash
 export PATH="$HOME/flutter/bin:$HOME/android-sdk/platform-tools:$PATH" \
@@ -86,17 +117,8 @@ export PATH="$HOME/flutter/bin:$HOME/android-sdk/platform-tools:$PATH" \
 exec bin/dev_run.sh
 ```
 
-Call that with `run_in_background: true`.
-
-- **Start the job with `sandbox_permissions: "danger-full-access"`.** Under `workspace-write`
-  the sandbox PID namespace writes a namespace-local pid into `dev_data/flutter.pid`
-  (seen: `11`). `bin/dev_screenshot.sh` and `bin/dev_reload.sh` then cannot find the app
-  from another call, even while it runs. Full access writes the host pid.
-- **Wait for readiness** on `A Dart VM Service on Linux is available at:` in
-  `dev_data/flutter.log`, or on a pid that `kill -0` accepts.
-- **Stop it with `job_kill`**, or `kill "$(cat dev_data/flutter.pid)"` from a full-access
-  call. Never use a broad `pkill -f`: the pattern also matches the tool's own `bash -c`
-  command line, and that kills your shell (exit 143).
+Full access writes the host pid, so `bin/dev_reload.sh` and `bin/dev_input.sh` can
+find the app. Wait for readiness on the same VM service line or a live pid.
 
 **In a fresh worktree, `mkdir -p dev_data` first.** `dev_data/` is gitignored, so a new
 worktree has none and `dev_run.sh` dies on its own log redirect with `dev_data/flutter.log:
@@ -138,15 +160,18 @@ the cap only when a task needs more.
 ## 3. Change code, then reload
 
 ```bash
-bin/dev_reload.sh      # hot reload  (SIGUSR1 via dev_data/flutter.pid)
-bin/dev_reload.sh R    # hot restart (SIGUSR2) - needed after main()/initState changes
+bin/dev_control.sh reload    # sandbox, app under bin/dev_supervise.sh
+bin/dev_control.sh restart   # ... waits for App startup completed
+bin/dev_reload.sh            # direct SIGUSR1 via pid file (full access only)
+bin/dev_reload.sh R          # direct SIGUSR2 - after main()/initState changes
 ```
 
-Works from anywhere, including when the app was started detached — that is what the
-script is *for*. If you started it in a terminal yourself, the standard `r` / `R` keys do
-the same thing. Confirm it landed —
-`Reloaded N libraries in Xms` or `Restarted application in Xms` appears in the log. Do not
-assume; a reload that goes nowhere looks exactly like one that worked.
+In the sandbox, `dev_control.sh` is the only path: it writes to the FIFO and waits for
+the log evidence. `dev_reload.sh` works from a normal terminal or with full access; if
+you started the app in a terminal yourself, the standard `r` / `R` keys do the same
+thing. Confirm it landed — `Reloaded N [of M] libraries in Xms` or `Restarted application
+in Xms`, then `App startup completed` for a restart, appears in the log. Do not assume; a
+reload that goes nowhere looks exactly like one that worked.
 
 ## 4. Look at what happened
 
@@ -174,8 +199,10 @@ focus, is unbothered by an obscured or backgrounded window, comes out at full re
 with no chrome to crop, and **nothing about how the app is launched changes** — desktop
 stays native Wayland. It validates the PNG before writing, so a short or non-PNG payload
 fails loudly rather than leaving a plausible-looking file. What it returns is the *last
-rasterized frame*, so let the UI settle after a hot reload before shooting, or you
-capture the frame mid-rebuild and read it as a rendering bug.
+rasterized frame*, so let the UI settle after a hot reload or restart before shooting,
+or you capture the frame mid-rebuild and read it as a rendering bug. After a restart, the
+map and its tiles can redraw for a few seconds. The script also works in the sandbox: it
+uses the VM service URL in the log, so the pid does not need to be visible.
 
 It captures the Flutter scene only — no platform views. That costs nothing on Linux (the
 3D map is a placeholder there anyway), but on Android prefer `adb exec-out screencap`,
@@ -304,7 +331,8 @@ Four things about it are worth knowing before you debug it:
 - **It dies with `flutter run`, not with the app.** Expression evaluation needs the
   `compileExpression` service that `flutter run` registers, so it goes away the moment
   flutter detaches even if the app is still on screen. `dev_run.sh` removes the pid file
-  then, and the script refuses on that — same readiness check as `dev_screenshot.sh`.
+  then, and the script refuses on that — it still requires a visible pid, so it needs
+  full access in the sandbox.
 - **No text entry.** Tapping a field moves the caret, but the engine owns the keyboard
   channel and there is nothing to type on. Use the phone for anything involving typing.
 - **Platform views are not driven** (and not captured) — free on Linux, where the 3D map

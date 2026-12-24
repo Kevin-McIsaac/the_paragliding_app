@@ -5,8 +5,9 @@
 #   bin/dev_screenshot.sh                # -> dev_data/screenshot.png
 #   bin/dev_screenshot.sh -o shot.png    # write somewhere else
 #
-# Needs an app started by bin/dev_run.sh (debug or profile - a release build has no
-# VM service). Run it with the sandbox disabled, like the rest of bin/.
+# Needs an app started by bin/dev_run.sh or bin/dev_supervise.sh (debug or profile -
+# a release build has no VM service). The engine answers over localhost, so it works
+# from the agent sandbox too. The pid file is only a fast liveness check.
 #
 # Why not a screenshot tool: this box is Crostini, so WAYLAND_DISPLAY is sommelier's
 # socket and the real compositor is ChromeOS's, on the host side of the VM. grim gets
@@ -58,24 +59,20 @@ for cmd in curl jq base64; do
   command -v "$cmd" >/dev/null || { echo "ERROR: $cmd is required but not installed" >&2; exit 1; }
 done
 
-# Liveness first, same check as bin/dev_reload.sh: flutter writes the pid file only
-# once the app is up and removes it on exit, so it *is* the readiness check.
+# Check the pid file first, but do not require the pid to be visible. flutter writes it
+# only once the app is up and removes it on exit, so a visible live pid is a fast "yes".
+# Under the DSH sandbox every command gets its own PID namespace: a healthy app's pid is
+# invisible from another call even though its VM service on localhost is reachable. In
+# that case fall through to the VM service URL and let curl decide. Nothing else in this
+# process can tell "stopped" from "hidden", so the error below names both.
 if [[ ! -f "$PID_FILE" ]]; then
   echo "ERROR: $PID_FILE not found - is the app running via bin/dev_run.sh?" >&2
   exit 1
 fi
 pid="$(cat "$PID_FILE")"
-if ! kill -0 "$pid" 2>/dev/null; then
-  # Do not call this a stale pid file, the way dev_reload.sh can afford to. The agent
-  # sandbox runs in its own PID namespace, so a perfectly healthy app is invisible
-  # here and a confident "not running" would be a lie. Nothing distinguishes the two
-  # cases from inside, so say both.
-  echo "ERROR: flutter pid $pid is not visible from here. Either:" >&2
-  echo "       - the app has stopped, and $PID_FILE is stale; or" >&2
-  echo "       - you are in the agent sandbox, which hides host processes and blocks" >&2
-  echo "         localhost, so a running app looks exactly like a dead one." >&2
-  echo "       If the app is running, re-run with the sandbox disabled." >&2
-  exit 1
+pid_visible=false
+if kill -0 "$pid" 2>/dev/null; then
+  pid_visible=true
 fi
 
 # Anchor on the "Dart VM Service" line. A looser match for an http://127.0.0.1 URL
@@ -94,10 +91,14 @@ trap 'rm -f "$response"' EXIT
 rc=0
 curl_err="$(curl -sS --max-time "$timeout_s" "${uri}_flutter.screenshot" -o "$response" 2>&1)" || rc=$?
 if (( rc != 0 )); then
-  # We only get here with a live pid, so a refused connection is not a dead app -
-  # it is the agent sandbox, which blocks localhost. Same misdiagnosis as
-  # "cannot open display: :0" for X11 and "Network is unreachable" for the phone.
-  if (( rc == 7 )); then
+  if [[ "$pid_visible" == false ]]; then
+    echo "ERROR: flutter pid $pid is not visible from here, and the VM service did not answer." >&2
+    echo "       Either the app has stopped and $PID_FILE is stale, or this sandbox hides" >&2
+    echo "       its processes. Check $LOG_FILE for the flutter exited marker." >&2
+  elif (( rc == 7 )); then
+    # A visible live pid with a refused connection is not a dead app. Under DSH that is
+    # the sandbox blocking localhost: same misdiagnosis as "cannot open display: :0" for
+    # X11 and "Network is unreachable" for the phone.
     hostport="${uri#*//}"
     hostport="${hostport%%/*}"
     echo "ERROR: cannot reach the VM service at $hostport while flutter pid $pid is alive." >&2
