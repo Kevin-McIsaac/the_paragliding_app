@@ -13,8 +13,9 @@
 # script divides by devicePixelRatio itself, so there is no conversion to get
 # wrong. Origin is top-left. Positive scroll dy moves content up (scrolls down).
 #
-# Needs an app started by bin/dev_run.sh (debug, and still attached to
-# `flutter run`). Run it with the sandbox disabled, like the rest of bin/.
+# Needs an app started by bin/dev_run.sh or bin/dev_supervise.sh (debug, and
+# still attached to `flutter run`). The VM service answers over localhost, so it
+# works from the agent sandbox too. The pid file is only a fast presence check.
 #
 # Why this is not just a curl, like bin/dev_screenshot.sh: there is no engine
 # service extension for pointer input - the engine registers _flutter.screenshot
@@ -57,23 +58,13 @@ if [[ $# -eq 0 || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
-# Liveness first, same check as bin/dev_screenshot.sh: flutter writes the pid
-# file only once the app is up and removes it on exit, so it *is* the readiness
-# check.
+# Check the pid file first, but do not require the pid to be visible. flutter writes it
+# only once the app is up and removes it on exit, so its presence is a fast "yes".
+# Under the DSH sandbox every command gets its own PID namespace: a healthy app's pid is
+# invisible from another call even though its VM service on localhost is reachable. Do
+# not test it with kill -0; use the VM service URL and let the WebSocket connection decide.
 if [[ ! -f "$PID_FILE" ]]; then
   echo "ERROR: $PID_FILE not found - is the app running via bin/dev_run.sh?" >&2
-  exit 1
-fi
-pid="$(cat "$PID_FILE")"
-if ! kill -0 "$pid" 2>/dev/null; then
-  # Not necessarily a stale pid file: the agent sandbox runs in its own PID
-  # namespace, so a healthy app is invisible from in there and looks exactly
-  # like a dead one. Say both rather than guess.
-  echo "ERROR: flutter pid $pid is not visible from here. Either:" >&2
-  echo "       - the app has stopped, and $PID_FILE is stale; or" >&2
-  echo "       - you are in the agent sandbox, which hides host processes and blocks" >&2
-  echo "         localhost, so a running app looks exactly like a dead one." >&2
-  echo "       If the app is running, re-run with the sandbox disabled." >&2
   exit 1
 fi
 
@@ -89,6 +80,7 @@ fi
 # No separate check that flutter is still attached: the pid file above is that
 # check. dev_run.sh removes it when flutter exits, which is exactly when the
 # expression compiler goes away, so a missing pid file already means "no input".
+# The WebSocket connection is the final check when the sandbox hides the pid.
 ws="ws://${uri#http://}ws"
 
 # Prefer the dart beside the flutter that built the app, so this cannot pick up
