@@ -15,6 +15,7 @@ import '../../services/logging_service.dart';
 import '../../utils/preferences_helper.dart';
 import '../../utils/flyability_constants.dart';
 import '../widgets/week_summary_table.dart';
+import '../widgets/common/app_menu_button.dart';
 import '../widgets/common/forecast_summary_footer.dart';
 
 enum SiteSelectionMode {
@@ -52,7 +53,14 @@ class MultiSiteFlyabilityScreen extends StatefulWidget {
   /// there reaches the Sites tab. The shell owns that refresh, not this tab.
   final VoidCallback? onDataChanged;
 
-  const MultiSiteFlyabilityScreen({super.key, this.onDataChanged});
+  /// Optional callback to refresh the main tabs after a menu action changes data.
+  final Future<void> Function()? onRefreshAllTabs;
+
+  const MultiSiteFlyabilityScreen({
+    super.key,
+    this.onDataChanged,
+    this.onRefreshAllTabs,
+  });
 
   @override
   State<MultiSiteFlyabilityScreen> createState() => MultiSiteFlyabilityScreenState();
@@ -525,6 +533,12 @@ class MultiSiteFlyabilityScreenState extends State<MultiSiteFlyabilityScreen> wi
     return Scaffold(
       appBar: AppBar(
         title: const Text('Forecast'),
+        actions: [
+          AppMenuButton(
+            onDataChanged: _loadData,
+            onRefreshAllTabs: widget.onRefreshAllTabs,
+          ),
+        ],
       ),
       body: Column(
         children: [
