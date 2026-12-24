@@ -83,9 +83,10 @@ class _VmClient {
     } on Exception catch (e) {
       stderr.writeln('ERROR: cannot open $wsUri');
       stderr.writeln('       $e');
-      stderr.writeln('       If the app is running, this is the agent sandbox '
-          'blocking localhost -');
-      stderr.writeln('       re-run with the sandbox disabled.');
+      stderr.writeln('       The app may have stopped, or the VM service is '
+          'unreachable.');
+      stderr.writeln('       Check dev_data/flutter.log for the flutter exited '
+          'marker.');
       exit(1);
     }
 

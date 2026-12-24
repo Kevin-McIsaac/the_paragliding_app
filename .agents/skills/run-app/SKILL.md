@@ -97,15 +97,17 @@ It sends every signal from the app's own PID namespace, so the signal arrives.
   line. A restart also waits for `App startup completed`. A compile error exits 1.
 - **Screenshots:** `bin/dev_screenshot.sh` works from any sandbox call. It reads the VM
   service URL from the log, so a hidden PID does not block it.
+- **Input:** `bin/dev_input.sh tap ...` also works from any sandbox call. It reads the
+  same VM service URL and uses the WebSocket connection as its liveness check.
 - **Wait for readiness** on `A Dart VM Service on Linux is available at:` in
   `dev_data/flutter.log` and `app ready` in `dev_data/flutter.control.log`.
 - **Stop it with `job_kill`.** The app is in the job's cgroup and stops with it. Never use
   a broad `pkill -f`: the pattern also matches the tool's own `bash -c` command line,
   and that kills your shell (exit 143).
-- `bin/dev_reload.sh` and `bin/dev_input.sh` still signal or check the PID directly.
-  They need `danger-full-access`; use `dev_control.sh` for reload and restart.
+- `bin/dev_reload.sh` still signals the PID directly. It needs `danger-full-access`; use
+  `dev_control.sh` for reload and restart.
 
-**Outside the sandbox** (or when you need `dev_input.sh`), the older method still works:
+**Outside the sandbox**, the older method still works:
 run the blocking command in a harness background job with
 `sandbox_permissions: "danger-full-access"` and keep it alive for the session:
 
@@ -117,8 +119,8 @@ export PATH="$HOME/flutter/bin:$HOME/android-sdk/platform-tools:$PATH" \
 exec bin/dev_run.sh
 ```
 
-Full access writes the host pid, so `bin/dev_reload.sh` and `bin/dev_input.sh` can
-find the app. Wait for readiness on the same VM service line or a live pid.
+Full access writes the host pid, so `bin/dev_reload.sh` can find the app. Wait for
+readiness on the same VM service line or a live pid.
 
 **In a fresh worktree, `mkdir -p dev_data` first.** `dev_data/` is gitignored, so a new
 worktree has none and `dev_run.sh` dies on its own log redirect with `dev_data/flutter.log:
@@ -331,8 +333,8 @@ Four things about it are worth knowing before you debug it:
 - **It dies with `flutter run`, not with the app.** Expression evaluation needs the
   `compileExpression` service that `flutter run` registers, so it goes away the moment
   flutter detaches even if the app is still on screen. `dev_run.sh` removes the pid file
-  then, and the script refuses on that — it still requires a visible pid, so it needs
-  full access in the sandbox.
+  then, and the script exits when the pid file is missing. A hidden PID does not block
+  it, so it works in the sandbox; the VM service connection is the real check.
 - **No text entry.** Tapping a field moves the caret, but the engine owns the keyboard
   channel and there is nothing to type on. Use the phone for anything involving typing.
 - **Platform views are not driven** (and not captured) — free on Linux, where the 3D map

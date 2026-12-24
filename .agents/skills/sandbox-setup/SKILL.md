@@ -41,9 +41,9 @@ The sandbox has a private PID namespace. A healthy app's pid is invisible inside
 `kill -0` fails as it would for a dead app. Check `dev_data/flutter.log` before you declare
 the app dead.
 
-For the running app, `bin/dev_screenshot.sh` works through the VM service URL in the log.
-Start the app with `bin/dev_supervise.sh` and send reload/restart with
-`bin/dev_control.sh`. See the `run-app` skill section 2a.
+For the running app, `bin/dev_screenshot.sh` and `bin/dev_input.sh` work through the VM
+service URL in the log. Start the app with `bin/dev_supervise.sh` and send reload/restart
+with `bin/dev_control.sh`. See the `run-app` skill section 2a.
 
 ## `could not lock config file .git/config: File exists`
 
