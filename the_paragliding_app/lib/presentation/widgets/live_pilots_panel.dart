@@ -254,7 +254,7 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
       builder: (context, controller, child) {
         return IconButton(
           key: const ValueKey('live_pilots_header_menu'),
-          tooltip: 'Live Pilots options',
+          tooltip: 'Live Pilots Options',
           onPressed: () {
             if (controller.isOpen) {
               controller.close();
@@ -264,10 +264,10 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
           },
           icon: const Icon(Icons.more_vert, size: 18),
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
           style: IconButton.styleFrom(
-            minimumSize: const Size(32, 32),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            minimumSize: const Size(48, 48),
+            tapTargetSize: MaterialTapTargetSize.padded,
           ),
         );
       },
@@ -277,7 +277,7 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
           onChanged: (value) {
             widget.onLivePilotsEnabledChanged(value ?? false);
           },
-          child: const Text('Live pilots'),
+          child: const Text('Show Live Pilots'),
         ),
         const Divider(height: 1),
         if (widget.livePilotsEnabled)
@@ -292,12 +292,12 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
                   child: Text(_radiusOptionLabel(radius)),
                 ),
             ],
-            child: Text('Search radius ($radiusLabel)'),
+            child: Text('Search Radius ($radiusLabel)'),
           )
         else
           MenuItemButton(
             onPressed: null,
-            child: Text('Search radius ($radiusLabel)'),
+            child: Text('Search Radius ($radiusLabel)'),
           ),
         const Divider(height: 1),
         if (canSelect)
@@ -307,11 +307,15 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
                       ? () => unawaited(_clearFilter())
                       : () => unawaited(_selectAllLive()))
                 : null,
-            child: Text(_filters.isNotEmpty ? 'Deselect all' : 'Select all'),
+            child: Text(
+              _filters.isNotEmpty
+                  ? 'Clear Tracked Pilots'
+                  : 'Track All Nearby Pilots',
+            ),
           ),
         MenuItemButton(
           onPressed: _showHelp,
-          child: const Text('How to read this'),
+          child: const Text('How to Read Live Pilots'),
         ),
       ],
     );
@@ -592,14 +596,13 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
                         icon: const Icon(Icons.close),
                         iconSize: 20,
                         padding: EdgeInsets.zero,
-                        visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints.tightFor(
-                          width: 32,
-                          height: 32,
+                          width: 48,
+                          height: 48,
                         ),
                         style: IconButton.styleFrom(
-                          minimumSize: const Size(32, 32),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(48, 48),
+                          tapTargetSize: MaterialTapTargetSize.padded,
                         ),
                       ),
                     ],
@@ -679,8 +682,8 @@ class _LivePilotsPanelState extends State<LivePilotsPanel> {
     if (!widget.livePilotsEnabled) {
       return _PanelMessage(
         icon: Icons.visibility_off_outlined,
-        title: 'Live pilots are off',
-        message: 'Use the menu to turn on Live pilots.',
+        title: 'Live Pilots Are Off',
+        message: 'Use the menu to turn on Live Pilots.',
       );
     }
     return ListenableBuilder(

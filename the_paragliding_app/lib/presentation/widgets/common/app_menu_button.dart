@@ -37,7 +37,8 @@ class AppMenuButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
-      icon: const Icon(Icons.more_vert, color: Colors.white70),
+      tooltip: 'More Options',
+      icon: const Icon(Icons.more_vert),
       onSelected: (value) async {
         if (value == 'import') {
           final result = await Navigator.of(context).push<bool>(

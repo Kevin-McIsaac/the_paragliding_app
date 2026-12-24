@@ -21,6 +21,7 @@ void main() {
       ),
     );
 
+    expect(find.byTooltip('Map Provider'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.map));
     await tester.pumpAndSettle();
     expect(find.text('Map Filters'), findsNothing);

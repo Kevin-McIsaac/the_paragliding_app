@@ -33,33 +33,36 @@ class MapProviderMenuButton extends StatelessWidget {
 
     return PopupMenuButton<MapProvider>(
       icon: Icon(_getProviderIcon(selectedMapProvider)),
-      tooltip: 'Change Map Provider',
+      tooltip: 'Map Provider',
       initialValue: selectedMapProvider,
       onSelected: onMapProviderSelected,
       itemBuilder: (context) => MapProvider.values.map((provider) {
         final isSelected = provider == selectedMapProvider;
         return PopupMenuItem<MapProvider>(
           value: provider,
-          child: Row(
-            children: [
-              Icon(
-                _getProviderIcon(provider),
-                size: 18,
-                color: colors.onSurfaceVariant,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  provider.displayName,
-                  style: TextStyle(
-                    fontWeight: isSelected ? FontWeight.w600 : null,
-                    color: colors.onSurface,
+          child: Semantics(
+            selected: isSelected,
+            child: Row(
+              children: [
+                Icon(
+                  _getProviderIcon(provider),
+                  size: 18,
+                  color: colors.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    provider.displayName,
+                    style: TextStyle(
+                      fontWeight: isSelected ? FontWeight.w600 : null,
+                      color: colors.onSurface,
+                    ),
                   ),
                 ),
-              ),
-              if (isSelected)
-                Icon(Icons.check, size: 18, color: colors.primary),
-            ],
+                if (isSelected)
+                  Icon(Icons.check, size: 18, color: colors.primary),
+              ],
+            ),
           ),
         );
       }).toList(),

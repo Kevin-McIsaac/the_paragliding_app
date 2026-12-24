@@ -1,12 +1,12 @@
 /// Map provider configuration for consistent map tiles across the application
 enum MapProvider {
   openStreetMap(
-    'Street Map',
+    'OpenStreetMap',
     'OSM',
     'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     18,
     '© OpenStreetMap contributors',
-    'Show Open Street Maps'
+    'Show OpenStreetMap'
   ),
   googleSatellite(
     'Google Satellite',
@@ -17,12 +17,12 @@ enum MapProvider {
     'Show Google Satellite Maps'
   ),
   esriWorldImagery(
-    'Esri Satellite',
+    'Esri World Imagery',
     'ESRI Satellite',
     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     18,
     '© Esri',
-    'Show the ESRI Satellite Maps'
+    'Show Esri World Imagery'
   );
 
   const MapProvider(
