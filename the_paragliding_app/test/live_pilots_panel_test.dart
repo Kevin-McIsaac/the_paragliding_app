@@ -162,8 +162,11 @@ void main() {
     await tester.pumpWidget(
       _panelApp(client: _searchClient(const []), mapCenter: center),
     );
-    await _pumpUntilFound(tester, find.text('No live pilots within 100 km'));
+    await _pumpUntilFound(tester, find.text('No pilots'));
 
+    expect(find.text('Selected pilots (0)'), findsOneWidget);
+    expect(find.text('Other live pilots'), findsOneWidget);
+    expect(find.text('No pilots'), findsNWidgets(2));
     expect(find.text('Live Pilots'), findsOneWidget);
     await _openHeaderMenu(tester);
     expect(find.text('Show Live Pilots'), findsOneWidget);
@@ -250,9 +253,9 @@ void main() {
 
     expect(find.byType(Checkbox), findsNothing);
     expect(find.byKey(const ValueKey('live_pilot_navigate_2')), findsOneWidget);
-    expect(find.byKey(const ValueKey('live_pilot_show_path_2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_pilot_show_path_2')), findsNothing);
     expect(find.byKey(const ValueKey('live_pilot_navigate_3')), findsOneWidget);
-    expect(find.byKey(const ValueKey('live_pilot_show_path_3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_pilot_show_path_3')), findsNothing);
   });
 
   testWidgets(
@@ -338,11 +341,11 @@ void main() {
     expect(find.text('GP'), findsNothing);
     expect(find.byIcon(Icons.arrow_upward), findsNWidgets(2));
     expect(find.byKey(const ValueKey('live_pilot_navigate_1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('live_pilot_show_path_1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_pilot_show_path_1')), findsNothing);
     expect(find.byKey(const ValueKey('live_pilot_navigate_2')), findsOneWidget);
-    expect(find.byKey(const ValueKey('live_pilot_show_path_2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('live_pilot_show_path_2')), findsNothing);
     expect(find.byIcon(Icons.directions), findsNWidgets(2));
-    expect(find.byIcon(Icons.visibility), findsNWidgets(2));
+    expect(find.byIcon(Icons.visibility), findsNothing);
 
     final barRect = tester.getRect(
       find.byKey(const ValueKey('live_pilot_status_bar_1')),
@@ -372,12 +375,8 @@ void main() {
     final navigateCenter = tester.getCenter(
       find.byKey(const ValueKey('live_pilot_navigate_1')),
     );
-    final showCenter = tester.getCenter(
-      find.byKey(const ValueKey('live_pilot_show_path_1')),
-    );
     expect(distanceCenter.dy, closeTo(navigateCenter.dy, 0.5));
     expect(bearingCenter.dy, closeTo(navigateCenter.dy, 0.5));
-    expect(showCenter.dy, closeTo(navigateCenter.dy, 0.5));
   });
 
   testWidgets('a selected pilot highlights Show path and the icon clears it', (
@@ -387,6 +386,18 @@ void main() {
     addTearDown(center.dispose);
     var cleared = 0;
     final selected = <int>[];
+    await tester.runAsync(() async {
+      await DatabaseService.instance.addTrackedPilot(
+        displayName: 'Blue Pilot',
+        source: PilotSource.skyLines,
+        externalId: '1',
+      );
+      await DatabaseService.instance.addTrackedPilot(
+        displayName: 'Green Pilot',
+        source: PilotSource.skyLines,
+        externalId: '2',
+      );
+    });
     await tester.pumpWidget(
       _panelApp(
         client: _searchClient(const []),
@@ -581,7 +592,7 @@ void main() {
         mapCenter: center,
       ),
     );
-    await _pumpUntilFound(tester, find.text('No live pilots within 100 km'));
+    await _pumpUntilFound(tester, find.text('No pilots'));
 
     await tester.enterText(find.byType(TextField), 'Test');
     await _pumpUntilFound(tester, find.text('Test Pilot'));
@@ -644,7 +655,7 @@ void main() {
     await tester.pumpWidget(
       _panelApp(client: _searchClient(const []), mapCenter: center),
     );
-    await _pumpUntilFound(tester, find.text('No live pilots within 100 km'));
+    await _pumpUntilFound(tester, find.text('No pilots'));
 
     await tester.enterText(find.byType(TextField), 'Nobody');
     await _pumpUntilFound(tester, find.text('No pilots found'));
@@ -741,7 +752,7 @@ void main() {
           ],
         ),
       );
-      await _pumpUntilFound(tester, find.text('No live pilots within 25 km'));
+      await _pumpUntilFound(tester, find.text('No pilots'));
 
       expect(find.textContaining('Alpha'), findsNothing);
     },
@@ -762,7 +773,7 @@ void main() {
         onRadiusChanged: (value) => radiusValue = value,
       ),
     );
-    await _pumpUntilFound(tester, find.text('No live pilots within 100 km'));
+    await _pumpUntilFound(tester, find.text('No pilots'));
 
     await _openHeaderMenu(tester);
     expect(find.text('Search Radius (100 km)'), findsOneWidget);

@@ -2366,6 +2366,34 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Live Pilots',
+            isSelected: _showLivePilotsPanel,
+            onPressed: _toggleLivePilotsPanel,
+            icon: const Icon(Icons.paragliding),
+            style: IconButton.styleFrom(
+              backgroundColor: _showLivePilotsPanel
+                  ? colors.secondaryContainer
+                  : null,
+              foregroundColor: _showLivePilotsPanel
+                  ? colors.onSecondaryContainer
+                  : null,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Map Filters',
+            isSelected: _showMapFilterPanel,
+            onPressed: _toggleMapFilterPanel,
+            icon: const Icon(Icons.filter_list),
+            style: IconButton.styleFrom(
+              backgroundColor: _showMapFilterPanel
+                  ? colors.secondaryContainer
+                  : null,
+              foregroundColor: _showMapFilterPanel
+                  ? colors.onSecondaryContainer
+                  : null,
+            ),
+          ),
           PopupMenuButton<Object>(
             icon: const Icon(Icons.favorite),
             tooltip: 'Favorites',
@@ -2482,34 +2510,6 @@ class NearbySitesScreenState extends State<NearbySitesScreen>
                 _onFavoriteSelected(value);
               }
             },
-          ),
-          IconButton(
-            tooltip: 'Live Pilots',
-            isSelected: _showLivePilotsPanel,
-            onPressed: _toggleLivePilotsPanel,
-            icon: const Icon(Icons.paragliding),
-            style: IconButton.styleFrom(
-              backgroundColor: _showLivePilotsPanel
-                  ? colors.secondaryContainer
-                  : null,
-              foregroundColor: _showLivePilotsPanel
-                  ? colors.onSecondaryContainer
-                  : null,
-            ),
-          ),
-          IconButton(
-            tooltip: 'Map Filters',
-            isSelected: _showMapFilterPanel,
-            onPressed: _toggleMapFilterPanel,
-            icon: const Icon(Icons.filter_list),
-            style: IconButton.styleFrom(
-              backgroundColor: _showMapFilterPanel
-                  ? colors.secondaryContainer
-                  : null,
-              foregroundColor: _showMapFilterPanel
-                  ? colors.onSecondaryContainer
-                  : null,
-            ),
           ),
           MapProviderMenuButton(
             selectedMapProvider:
