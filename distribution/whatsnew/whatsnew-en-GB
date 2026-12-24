@@ -1,10 +1,12 @@
-• The Map Filters panel is easier to use, with clearer controls, larger
-  touch targets, a scroll bar and a compact elevation slider.
+• The Forecast tab now has the main app menu.
 
-• Airspace now downloads only missing countries for the map view,
-  shows progress and turns on when the download finishes.
+• Favorites now shows a count and distance, with a way to find sites
+  when the list is empty.
 
-• Airspace and Clip show a disabled state when region data is not
-  downloaded.
+• The Sites menus are clearer. Reset Filters restores the Auto forecast
+  model. The map provider names match the providers.
 
-• The Map Provider menu now uses a simpler selected state.
+• Live Pilots now always shows its section headings and empty messages.
+  The path button is hidden for other nearby pilots.
+
+• The About screen now credits SkyLines for live pilot data.
